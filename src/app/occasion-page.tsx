@@ -101,7 +101,7 @@ export async function OccasionPage({
               </div>
               <div className="flex flex-1 flex-col justify-center py-4 pl-[18px] pr-4">
                 <div className="text-[9.5px] font-bold uppercase tracking-[0.25em] text-[#3A2E14]">The deal</div>
-                <div className="mt-1 text-[21px] italic leading-tight" style={{ fontFamily: serif, fontWeight: 700 }}>Free entry before 10:30pm</div>
+                <div className="mt-1 text-[21px] italic leading-tight" style={{ fontFamily: serif, fontWeight: 700 }}>On the list before 10:30pm</div>
                 <div className="mt-1.5 text-[12.5px] leading-snug text-[#2A2110]">Plus an all-night VIP wristband for {o.honour}.</div>
               </div>
               <span aria-hidden className="absolute -top-3 left-[calc(32%-12px)] h-6 w-6 rounded-full bg-[#07060C]" />
