@@ -50,7 +50,7 @@ export interface OccasionCopy {
   metaDescription: string
 }
 
-const DEAL = 'free entry for the group before 10:30pm and a complimentary all-night VIP wristband'
+const DEAL = 'free entry for the group before 10:30pm and an all-night VIP wristband'
 
 export const OCCASIONS: Record<OccasionKey, OccasionCopy> = {
   birthday: {
@@ -58,13 +58,13 @@ export const OCCASIONS: Record<OccasionKey, OccasionCopy> = {
     accent: '#E7C873', accentInk: '#15131F',
     ticket: 'linear-gradient(135deg, #F1D88C 0%, #D9B45E 45%, #B88A33 100%)',
     hero: '/brand/email/hero-afterdark.jpg',
-    kicker: 'Birthday sign-up', h1: 'Your birthday', h1b: 'is on us.',
+    kicker: 'Birthday sign-up', h1: 'Your birthday', h1b: 'sorted.',
     intro: `Bring five or more of your crew to any Luna club: ${DEAL} for you.`,
     honour: 'you', honoreeLabel: null,
     formTitle: 'Lock in your birthday', cta: 'Claim my birthday deal',
     step3: 'The birthday person gets the VIP wristband on the night.',
     boothTitle: 'Going big for your birthday?',
-    metaTitle: 'Your birthday is on us · Luna Group',
+    metaTitle: 'Your birthday, sorted · Luna Group',
     metaDescription: 'Free entry for your crew before 10:30pm and a VIP wristband for the birthday person, at Luna Group clubs in Brisbane and the Gold Coast.',
   },
   hens: {

@@ -3,7 +3,9 @@ import { useEffect, useMemo, useState, useCallback, useTransition } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { StatusPill, SearchInput, Th, Td, EmptyRow } from '@/components/ui'
 import { Icon } from '@/components/icons'
-import { setNightList, sendBoothOffer, sendGuestPass } from '../actions'
+import { setNightList, sendGuestPass } from '../actions'
+import { BoothOfferDialog } from './booth-offer-dialog'
+import { formatDollars } from '@/lib/booth-offer'
 import { tradesOn, nextTradingNight, prettyNight, tradingDaysLabel } from '@/lib/trading'
 import { occasionTag } from '@/lib/crew'
 import { INVALID_GUEST_EMAIL, isValidGuestEmail } from '@/lib/guest-email'
@@ -19,6 +21,8 @@ interface Row {
   /** Birthday / hens / bucks hosts (migration 0053). */
   honoree_name: string | null; crew_size: number | null
   source: string | null; group_id: string | null; booth_offer_sent_at: string | null
+  /** Migration 0062; null until it is applied or for an offer sent before it. */
+  booth_offer_amount_cents: number | null
   confirmation_sent_at: string | null
   checked_in_at: string | null
 }
@@ -40,8 +44,14 @@ function localToday() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-export function GuestlistManager({ venues, initialVenue, initialDate, canToggle }:
-  { venues: Venue[]; initialVenue?: string; initialDate?: string; canToggle: boolean }) {
+/**
+ * `canOffer`: the signed-in user may send booth offers (admin, allow-listed
+ * if BOOTH_OFFER_ADMIN_EMAILS is set, or a venue manager). `offersEnabled`:
+ * BOOTH_OFFERS_ENABLED is on. Both come from the server page; the server
+ * actions check again on every call.
+ */
+export function GuestlistManager({ venues, initialVenue, initialDate, canToggle, canOffer = false, offersEnabled = false }:
+  { venues: Venue[]; initialVenue?: string; initialDate?: string; canToggle: boolean; canOffer?: boolean; offersEnabled?: boolean }) {
   const supabase = useMemo(() => createClient(), [])
   const today = localToday()
   const maxDate = new Date(Date.now() + 365 * 864e5).toISOString().slice(0, 10)
@@ -68,7 +78,7 @@ export function GuestlistManager({ venues, initialVenue, initialDate, canToggle 
   const [dupe, setDupe] = useState<{ registration_id: string; name: string; added_at: string; promoter: string | null; same_mobile: boolean } | null>(null)
   const [saving, setSaving] = useState(false)
   const [pending, start] = useTransition()
-  const [offerMsg, setOfferMsg] = useState<Record<string, string>>({})
+  const [offerFor, setOfferFor] = useState<Row | null>(null)
   const [qrMsg, setQrMsg] = useState<Record<string, string>>({})
   const set = (k: string, v: string) => setF(p => ({ ...p, [k]: v }))
 
@@ -112,11 +122,22 @@ export function GuestlistManager({ venues, initialVenue, initialDate, canToggle 
       plus_ones: r.plus_ones ?? 0, notes: r.notes ?? null, special_occasion: r.special_occasion ?? null,
       honoree_name: r.honoree_name ?? null, crew_size: r.crew_size ?? null,
       source: r.source ?? null, group_id: r.group_id ?? null, booth_offer_sent_at: r.booth_offer_sent_at ?? null,
-      confirmation_sent_at: r.confirmation_sent_at ?? null,
+      confirmation_sent_at: r.confirmation_sent_at ?? null, booth_offer_amount_cents: null,
       checked_in_at: r.check_ins?.[0]?.checked_in_at ?? r.check_ins?.checked_in_at ?? null,
     })))
     setListOpen(ev ? !!ev.guestlist_open : null)
     setLoading(false)
+    // The offer's price, read on its own so the list still loads before
+    // migration 0062 adds the column (an unknown column fails the whole select).
+    const offered = (data ?? []).filter((r: any) => r.booth_offer_sent_at).map((r: any) => r.id as string)
+    if (offered.length) {
+      const { data: amounts, error: amountErr } = await supabase.from('guest_registrations')
+        .select('id,booth_offer_amount_cents').in('id', offered)
+      if (!amountErr && amounts) {
+        const byId = new Map((amounts as any[]).map((a) => [a.id as string, (a.booth_offer_amount_cents as number | null) ?? null]))
+        setRows(cur => cur.map(r => (byId.has(r.id) ? { ...r, booth_offer_amount_cents: byId.get(r.id) ?? null } : r)))
+      }
+    }
   }, [venueId, date, supabase])
 
   useEffect(() => { load() }, [load])
@@ -253,12 +274,10 @@ export function GuestlistManager({ venues, initialVenue, initialDate, canToggle 
     start(async () => { await setNightList(venueId, date, next); setListOpen(next) })
   }
 
-  function offer(r: Row) {
-    start(async () => {
-      const res = await sendBoothOffer(r.id)
-      setOfferMsg(m => ({ ...m, [r.id]: res.ok ? 'Sent' : res.reason === 'no_email' ? 'No email' : 'Failed' }))
-      if (res.ok) load()
-    })
+  /** After a send: show "Offer sent · $200" straight away, then reload for the server's stamp. */
+  function offerSent(id: string, amountCents: number) {
+    setRows(cur => cur.map(r => (r.id === id ? { ...r, booth_offer_sent_at: new Date().toISOString(), booth_offer_amount_cents: amountCents } : r)))
+    load()
   }
 
   const groupSize = useMemo(() => {
@@ -483,10 +502,20 @@ export function GuestlistManager({ venues, initialVenue, initialDate, canToggle 
                           <Td className="inline-block md:table-cell !py-1 md:!py-2.5"><StatusPill status={r.status} /></Td>
                           <Td className="block md:table-cell text-left md:text-right whitespace-nowrap !pt-1 !pb-3 md:!py-2.5">
                             <span className="inline-flex items-center gap-1.5">
-                              {occasion && (
-                                r.booth_offer_sent_at
-                                  ? <span className="text-xs text-luna-muted" title="Booth offer sent">Offer sent</span>
-                                  : <button className="btn-gold !py-1.5 !px-3 text-xs" disabled={pending || !r.email} title={r.email ? 'Email the VIP booth offer' : 'No email on file'} onClick={() => offer(r)}>{offerMsg[r.id] ?? 'Booth offer'}</button>
+                              {occasion && r.booth_offer_sent_at && (
+                                <span className="text-xs text-luna-muted" title={`Booth offer sent ${sinceLabel(r.booth_offer_sent_at)}`}>
+                                  Offer sent{r.booth_offer_amount_cents ? ` · ${formatDollars(r.booth_offer_amount_cents)}` : ''}
+                                </span>
+                              )}
+                              {occasion && canOffer && (
+                                !offersEnabled
+                                  ? <button className="btn-ghost !py-1.5 !px-3 text-xs" disabled title="Booth offers aren't switched on yet">Booth offer</button>
+                                  : r.booth_offer_sent_at
+                                    ? <button className="text-xs underline text-luna-muted hover:text-white" disabled={!r.email && !r.mobile}
+                                        title="Send a new offer. The guest's old link stops working." onClick={() => setOfferFor(r)}>Send new offer</button>
+                                    : <button className="btn-gold !py-1.5 !px-3 text-xs" disabled={!r.email && !r.mobile}
+                                        title={r.email || r.mobile ? 'Send a VIP booth offer at a price you set' : 'No email or mobile on file'}
+                                        onClick={() => setOfferFor(r)}>Booth offer</button>
                               )}
                               <button className="btn-ghost !py-1.5 !px-3 text-xs" disabled={pending || !r.email}
                                 title={!r.email ? 'No email on file' : r.confirmation_sent_at ? `QR emailed ${sinceLabel(r.confirmation_sent_at)}. Press to send it again.` : 'Email this guest their QR'}
@@ -506,6 +535,20 @@ export function GuestlistManager({ venues, initialVenue, initialDate, canToggle 
           </div>
         </div>
       </div>
+      {offerFor && (
+        <BoothOfferDialog
+          registrationId={offerFor.id}
+          guest={{
+            name: `${offerFor.first_name} ${offerFor.last_name}`.trim(), first: offerFor.first_name,
+            email: offerFor.email, mobile: offerFor.mobile || null,
+            partySize: offerFor.plus_ones > 0 ? 1 + offerFor.plus_ones : null,
+            night: date, venue: venue?.name ?? '',
+          }}
+          resend={!!offerFor.booth_offer_sent_at}
+          onClose={() => setOfferFor(null)}
+          onSent={(amountCents) => offerSent(offerFor.id, amountCents)}
+        />
+      )}
     </div>
   )
 }

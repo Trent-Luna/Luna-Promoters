@@ -4,7 +4,7 @@
 // For a Birthday / Hens / Bucks guestlist signup the email shows TWO things:
 //
 //  1. THE FREE GUESTLIST DEAL (no booth needed) — free group entry before
-//     10:30pm, a complimentary all-night VIP wristband for the guest of
+//     10:30pm, an all-night VIP wristband for the guest of
 //     honour, min 5 people, within 2 weeks of the actual date.
 //
 //  2. A VIP BOOTH CTA — "go bigger" with a booth. NOTE: the paid
@@ -23,7 +23,7 @@ export const RESERVATIONS_URL = 'https://reservations.lunagroup.com.au'
 
 // occasion (exact form value) -> wording
 const PARTY: Record<string, { emoji: string; label: string; honour: string; when: string }> = {
-  'Birthday': { emoji: '🎂', label: 'YOUR BIRTHDAY, ON US', honour: 'birthday star', when: 'your actual birthday' },
+  'Birthday': { emoji: '🎂', label: 'BIRTHDAY NIGHT, SORTED', honour: 'birthday star', when: 'your actual birthday' },
   'Hens party': { emoji: '🥂', label: 'HENS NIGHT, SORTED', honour: 'hen', when: 'the celebration' },
   'Bucks party': { emoji: '🍺', label: 'BUCKS NIGHT, SORTED', honour: 'buck', when: 'the celebration' },
 }
@@ -48,7 +48,7 @@ function dealCard(occasion: string): string {
   if (!p) return ''
   const perks =
     perk('<strong>Free entry</strong> for you and your guests before 10:30pm') +
-    perk(`A complimentary <strong>all-night VIP wristband</strong> for the ${p.honour} — bar access all night`) +
+    perk(`An <strong>all-night VIP wristband</strong> for the ${p.honour}`) +
     perk('Just roll in with a group of <strong>5 or more</strong> to unlock it') +
     perk(`Valid within <strong>2 weeks</strong> of ${p.when}`)
   return card(
@@ -64,10 +64,10 @@ function dealCard(occasion: string): string {
 function boothCard(occasion: string): string {
   const intro =
     occasion === 'Birthday'
-      ? 'Book a VIP booth for bottle service and the best seats in the house — birthday packages can be added when you book.'
+      ? 'Book a VIP booth: your own space for the group and the best seats in the house. Birthday packages can be added when you book.'
       : PARTY[occasion]
-        ? 'Book a VIP booth for bottle service and the best seats in the house, and our events team will look after your group.'
-        : 'Skip the queue with your own booth — bottle service and the best seats in the house, sorted before you arrive.'
+        ? 'Book a VIP booth: your own space for the group and the best seats in the house, and our events team will look after you.'
+        : 'Your own booth for the group and the best seats in the house, sorted before you arrive.'
   const heading = PARTY[occasion] ? 'Add a VIP booth' : 'Want the VIP treatment?'
   return card(
     `<div style="text-align:center">${pill('rgba(212,175,55,.15)', '#d4af37', '🍾 WANT TO GO BIGGER?')}` +
@@ -114,7 +114,7 @@ export interface OccasionDeal {
 }
 
 const DEAL_NAMES: Record<string, { label: string; title: string }> = {
-  'Birthday': { label: 'Your birthday, on us', title: 'Your birthday deal' },
+  'Birthday': { label: 'Birthday night, sorted', title: 'Your birthday deal' },
   'Hens party': { label: 'Hens night, sorted', title: 'Your hens night deal' },
   'Bucks party': { label: 'Bucks night, sorted', title: 'Your bucks night deal' },
 }
@@ -129,7 +129,7 @@ export function occasionDeal(occasion: string | null | undefined): OccasionDeal 
     title: n.title,
     perks: [
       '<b>Free entry</b> for you and your guests before 10:30pm',
-      `A free <b>all-night VIP wristband</b> for the ${p.honour}`,
+      `An <b>all-night VIP wristband</b> for the ${p.honour}`,
       'Come with a group of <b>5 or more</b> to unlock it',
       `Valid within <b>2 weeks</b> of ${p.when}`,
     ],
@@ -144,7 +144,7 @@ export function occasionBoothCopy(occasion: string | null | undefined): { headin
   return {
     heading: 'Add a VIP booth',
     intro: occ === 'Birthday'
-      ? 'Bottle service and the best seats in the house. Birthday packages can be added when you book.'
-      : 'Bottle service and the best seats in the house, and our events team will look after your group.',
+      ? 'Your own space for the group and the best seats in the house. Birthday packages can be added when you book.'
+      : 'Your own space for the group and the best seats in the house, and our events team will look after you.',
   }
 }

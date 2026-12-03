@@ -66,7 +66,7 @@ export const THEMES: Record<string, VenueTheme> = {
     body: "'Archivo Narrow','Arial Narrow',Arial,sans-serif", num: "'Archivo Black','Arial Black',Arial,sans-serif", numW: 400,
     h1: 30, rad: 4, btnCase: 'uppercase',
     hero: '/brand/email/hero-pump.jpg', logo: '/brand/email/logo-pump.png', booth: '/brand/email/booth-pump.jpg', outlookHero: '/brand/email/hero-pump-outlook.jpg', logoW: 260,
-    boothT: 'VIP booths from $350', boothP: 'Skip the line with the group. Bottles to the booth.',
+    boothT: 'Book a VIP booth', boothP: 'Your own booth on the Pump floor, with seats for the whole group.',
   },
   'mamacita-nightclub': {
     short: 'Mamacita', onKey: 'mamacita',
@@ -86,7 +86,7 @@ export const THEMES: Record<string, VenueTheme> = {
     body: "Jost,'Century Gothic',Arial,sans-serif", num: "Jost,'Century Gothic',Arial,sans-serif", numW: 300,
     h1: 26, rad: 2, btnCase: 'uppercase',
     hero: '/brand/email/hero-eclipse.jpg', logo: '/brand/email/logo-eclipse.png', booth: '/brand/email/booth-eclipse.jpg', outlookHero: '/brand/email/hero-eclipse-outlook.jpg', logoW: 260,
-    boothT: 'Book a VIP booth', boothP: 'A booth on the floor for the group, bottle service to the table.',
+    boothT: 'Book a VIP booth', boothP: 'A booth on the floor for the group, a private place to celebrate together.',
   },
   // Trent, 12 Nov 2026: Sonda Sounds, Fridays at Eclipse, with its own guest
   // list. Cream on black from the Sonda brand files; booths are Eclipse's.
@@ -97,7 +97,7 @@ export const THEMES: Record<string, VenueTheme> = {
     body: "'Archivo Narrow','Arial Narrow',Arial,sans-serif", num: "'Archivo Black','Arial Black',Arial,sans-serif", numW: 400,
     h1: 28, rad: 2, btnCase: 'uppercase',
     hero: '/brand/email/hero-sonda.jpg', heroDim: 0, logo: '/brand/email/logo-sonda.png', booth: '/brand/email/booth-sonda.jpg', outlookHero: '/brand/email/hero-sonda-outlook.jpg', logoW: 300,
-    boothT: 'Book a VIP booth', boothP: 'Fridays at Eclipse. A booth for the group, bottles to the table.',
+    boothT: 'Book a VIP booth', boothP: 'Fridays at Eclipse. A booth of your own, with room for the whole group.',
   },
   'eclipse-afterdark': {
     short: 'After Dark', onKey: 'after-dark',
@@ -115,7 +115,7 @@ export const THEMES: Record<string, VenueTheme> = {
     body: "'Josefin Sans','Century Gothic',Arial,sans-serif", num: "'Josefin Sans','Century Gothic',Arial,sans-serif", numW: 600,
     h1: 26, rad: 999, btnCase: 'uppercase',
     hero: '/brand/email/hero-sucasa.jpg', logo: '/brand/email/logo-sucasa.png', booth: '/brand/email/booth-sucasa.jpg', outlookHero: '/brand/email/hero-sucasa-outlook.jpg', logoW: 240,
-    boothT: 'Book a VIP booth', boothP: 'Nightclub or rooftop. Bottles to the booth.',
+    boothT: 'Book a VIP booth', boothP: 'Nightclub or rooftop. Your own booth, with seats for the whole group.',
   },
 }
 
