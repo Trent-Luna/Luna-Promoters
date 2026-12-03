@@ -66,10 +66,11 @@ describe('booth offer', () => {
   it('a custom offer: the price, the one-off link and its expiry, in the venue’s own email', () => {
     const m = boothOfferEmail({ ...base, offer })
     frame(m.html)
-    expect(m.subject).toBe('Birthday at Eclipse: your VIP booth price')
+    expect(m.subject).toBe("Happy birthday, Sam: here's our present to you")
     expect(m.from).toBe('Eclipse <noreply@lunagroup.com.au>')
-    expect(m.html).toContain('Make it a booth, Sam')
+    expect(m.html).toContain("Happy birthday, Sam! Here&#39;s our present to you")
     expect(m.html).toContain('You&rsquo;re on the list for Saturday 31 October.')
+    expect(m.html).toContain("a VIP booth for your birthday, for you and the group.")
     expect(m.html).toContain('Your VIP booth price: $200')
     expect(m.html).toContain('href="https://reservations.lunagroup.com.au/o/tok123"')
     expect(m.html).toContain('>Book my booth</a>')
@@ -90,7 +91,7 @@ describe('booth offer', () => {
   it('without an offer: the booth page and no price, and the Luna look without a theme', () => {
     const m = boothOfferEmail({ ...base, venue: 'Silk', venueSlug: 'silk', occasion: null, eventDate: null })
     frame(m.html)
-    expect(m.subject).toBe('Silk: book a VIP booth')
+    expect(m.subject).toBe("Here's our present to you, Sam")
     expect(m.from).toBe('Luna Group <noreply@lunagroup.com.au>')
     expect(m.html).not.toContain('$')
     expect(m.html).toContain('Call us on')
@@ -112,6 +113,7 @@ describe('booth offer', () => {
     ['free', /\bfree\b/i], ['complimentary', /complimentary/i], ['on us', /\bon us\b/i], ['discount', /discount/i],
     ['special', /special/i], ['deal', /\bdeals?\b/i], ['bottle', /bottle/i], ['bar access', /bar access/i],
     ['was $', /was \$/i], ['from $', /from \$/i], ['strike', /<s>|<del|<strike|line-through/i],
+    // 'present' is allowed: it is the VIP booth at the stated price, never a free gift.
   ]
   const venues = [...Object.keys(THEMES).map((slug) => ({ slug, name: THEMES[slug].short })), { slug: 'silk', name: 'Silk' }]
   for (const v of venues) {
@@ -121,7 +123,10 @@ describe('booth offer', () => {
           const m = boothOfferEmail({ first: 'Mia', venue: v.name, venueSlug: v.slug, occasion, eventDate: '2026-12-12', offer: withOffer ? offer : null })
           const all = `${m.subject}\n${m.html}`
           for (const [word, re] of FORBIDDEN) expect(all, `"${word}" in ${v.slug}`).not.toMatch(re)
-          expect(m.subject).toMatch(withOffer ? /: your VIP booth price$/ : /: book a VIP booth$/)
+          if (occasion === 'Birthday') expect(m.subject).toBe("Happy birthday, Mia: here's our present to you")
+          else if (occasion === 'Hens party') expect(m.subject).toBe("Here's our present to you, Mia: a VIP booth for the hens")
+          else if (occasion === 'Bucks party') expect(m.subject).toBe("Here's our present to you, Mia: a VIP booth for the bucks")
+          else expect(m.subject).toBe("Here's our present to you, Mia")
           if (withOffer) {
             expect(m.html).toContain('Your VIP booth price: $200')
             expect((m.html.match(/\$\d/g) ?? []).every((x) => x === '$2')).toBe(true)  // only the offer price

@@ -131,7 +131,7 @@ export function BoothOfferDialogView(p: BoothOfferDialogViewProps) {
                 aria-invalid={!!p.priceError} aria-describedby="bo-price-help"
               />
               <p id="bo-price-help" className={`text-[11px] mt-1 ${p.priceError ? 'text-red-400' : 'text-luna-muted'}`}>
-                {p.priceError ?? (p.listedCents ? `Listed: ${formatDollars(p.listedCents)}. The guest only sees your price.` : 'Whole dollars, $50 or more.')}
+                {p.priceError ?? (p.listedCents ? `Listed: ${formatDollars(p.listedCents)}. The guest only sees your price.` : 'Whole dollars, $150 or more.')}
               </p>
             </div>
 

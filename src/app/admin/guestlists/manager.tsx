@@ -6,6 +6,7 @@ import { Icon } from '@/components/icons'
 import { setNightList, sendGuestPass } from '../actions'
 import { BoothOfferDialog } from './booth-offer-dialog'
 import { formatDollars } from '@/lib/booth-offer'
+import { isBoothOfferOccasion } from '@/lib/booth-offer-copy'
 import { tradesOn, nextTradingNight, prettyNight, tradingDaysLabel } from '@/lib/trading'
 import { occasionTag } from '@/lib/crew'
 import { INVALID_GUEST_EMAIL, isValidGuestEmail } from '@/lib/guest-email'
@@ -28,8 +29,6 @@ interface Row {
 }
 
 const EMPTY_EDIT = { first: '', last: '', mobile: '', email: '', dob: '', instagram: '', plus: '0', notes: '', occasion: '', date: '' }
-const OCCASION_RE = /birthday|hens|bucks|engagement|anniversary|graduation/i
-
 /** "20 seconds ago", "4 minutes ago", "yesterday" — enough to answer "when did I do that?". */
 function sinceLabel(iso: string): string {
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000))
@@ -46,7 +45,7 @@ function localToday() {
 
 /**
  * `canOffer`: the signed-in user may send booth offers (admin, allow-listed
- * if BOOTH_OFFER_ADMIN_EMAILS is set, or a venue manager). `offersEnabled`:
+ * Trent, or a venue manager). `offersEnabled`:
  * BOOTH_OFFERS_ENABLED is on. Both come from the server page; the server
  * actions check again on every call.
  */
@@ -431,7 +430,7 @@ export function GuestlistManager({ venues, initialVenue, initialDate, canToggle,
                 {filtered.map(r => {
                   const size = r.group_id ? groupSize.get(r.group_id) ?? 1 : 1
                   const party = size - 1 + (r.plus_ones || 0)
-                  const occasion = !!r.special_occasion && OCCASION_RE.test(r.special_occasion)
+                  const occasion = isBoothOfferOccasion(r.special_occasion)
                   return (
                     <tr key={r.id} id={`reg-${r.id}`}
                       className={`block md:table-row border-b border-white/[0.045] last:border-0 hover:bg-white/[0.02] align-top transition-colors ${justAdded === r.id ? 'bg-luna-gold/[0.12] md:bg-luna-gold/[0.12]' : ''}`}>

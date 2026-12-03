@@ -14,9 +14,9 @@ function props(over: Partial<BoothOfferDialogViewProps> = {}): BoothOfferDialogV
     email: { checked: true, disabled: false, reason: null },
     sms: { checked: false, disabled: true, reason: 'Guest did not agree to marketing at sign-up.' },
     preview: {
-      loading: false, error: null, subject: 'Birthday at Pump: your VIP booth price',
-      summary: ['Make it a booth, Mia', 'Your VIP booth price: $200'],
-      smsText: 'Luna Group: Mia, your VIP booth at Pump on Sat 12 Dec is $200. Book here: https://x Reply STOP to opt out.',
+      loading: false, error: null, subject: "Happy birthday, Mia: here's our present to you",
+      summary: ["Happy birthday, Mia! Here's our present to you", 'Your VIP booth price: $200'],
+      smsText: "Luna Group: Happy birthday, Mia! Here's our present to you. $200, Pump. https://x Reply STOP to opt out.",
       smsChars: 104, smsSegments: 1,
     },
     step: 'form', confirmLine: 'Send $200 offer to Mia by email?', sending: false, sendError: null, results: null,
@@ -46,13 +46,13 @@ describe('BoothOfferDialogView', () => {
     expect(html).toContain('Email · mia@example.com')
     expect(html).toMatch(/id="bo-sms"[^>]*disabled/)
     expect(html).toContain('Guest did not agree to marketing at sign-up.')
-    expect(html).toContain('Birthday at Pump: your VIP booth price')
+    expect(html).toMatch(/Happy birthday, Mia: here(&#x27;|&apos;|&#39;|')s our present to you/)
     expect(html).toContain('104 characters · 1 segment')
     expect(html).toContain('>Review</button>')
   })
   it('a bad price shows its message and Review is disabled', () => {
-    const html = render(props({ price: '40', priceError: 'At least $50.', canContinue: false }))
-    expect(html).toContain('At least $50.')
+    const html = render(props({ price: '140', priceError: 'At least $150.', canContinue: false }))
+    expect(html).toContain('At least $150.')
     expect(html).toContain('aria-invalid="true"')
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Review<\/button>/)
   })

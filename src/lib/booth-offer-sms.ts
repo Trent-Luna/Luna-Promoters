@@ -3,18 +3,20 @@
  * sender name and an opt-out, and only goes to a guest who agreed to
  * marketing and has not opted out (smsEligibility in booth-offer.ts).
  *
- *   Luna Group: Mia, your VIP booth at Eclipse on Sat 12 Dec is $200. Book here: <url> Reply STOP to opt out.
+ *   Luna Group: Happy birthday, Mia! Here's our present to you. $200, Eclipse. <url> Reply STOP to opt out.
+ *   Luna Group: Mia, here's our present to you and the hens. $200, Pump. <url> Reply STOP to opt out.
  *
  * Plain GSM-7 (no emoji, no curly quotes) so it costs one segment where the
- * link allows. No alcohol, free or discount wording.
+ * link allows (160 characters, including the 56-character offer URL). No
+ * alcohol, free or discount wording. The present is the booth at that price.
  *
  * "Reply STOP" only works from a number or a Twilio Messaging Service. From an
  * alphanumeric sender ID the guest cannot reply (docs/booth-offers.md).
  */
-import { shortNight } from '@/lib/party'
 import { sendSms, type SmsOutcome } from '@/lib/sms'
 import { themeFor } from '@/lib/venue-theme'
 import { firstName, formatDollars } from '@/lib/booth-offer'
+import { boothOfferKind, type BoothOfferKind } from '@/lib/booth-offer-copy'
 
 export interface BoothOfferSmsInput {
   first: string | null | undefined
@@ -23,6 +25,7 @@ export interface BoothOfferSmsInput {
   eventDate: string
   amountCents: number
   url: string
+  occasion?: string | null
 }
 
 // GSM 03.38 basic set, and the extension table (each costs two characters).
@@ -47,7 +50,14 @@ export function venueShort(name: string | null | undefined, slug: string | null 
 export function boothOfferSmsText(i: BoothOfferSmsInput): string {
   const first = gsmSafe(firstName(i.first)).trim() || 'there'
   const venue = gsmSafe(venueShort(i.venueName, i.venueSlug))
-  return `Luna Group: ${first}, your VIP booth at ${venue} on ${shortNight(i.eventDate)} is ${formatDollars(i.amountCents)}. Book here: ${i.url} Reply STOP to opt out.`
+  const price = formatDollars(i.amountCents)
+  const kind: BoothOfferKind | null = boothOfferKind(i.occasion)
+  const body =
+    kind === 'birthday' ? `Happy birthday, ${first}! Here's our present to you. ${price}, ${venue}.` :
+    kind === 'hens' ? `${first}, here's our present to you and the hens. ${price}, ${venue}.` :
+    kind === 'bucks' ? `${first}, here's our present to you and the bucks. ${price}, ${venue}.` :
+    `${first}, here's our present to you. ${price}, ${venue}.`
+  return `Luna Group: ${body} ${i.url} Reply STOP to opt out.`
 }
 
 /** Characters and segments as Twilio bills them. */

@@ -5,8 +5,9 @@
  *   npx tsx scripts/booth-offer-preview.ts [outDir]
  *
  * Writes to /tmp/booth-offer-preview/ by default:
- *   email-pump.html, email-eclipse.html  the guest's email at two clubs
- *   sms.txt                              the exact text, with its length
+ *   email-pump-birthday.html, email-pump-hens.html, email-pump-bucks.html
+ *   email-eclipse-birthday.html
+ *   sms-birthday.txt, sms-hens.txt, sms-bucks.txt, sms.txt
  *   dialog.html                          the manager's pop-up (static, unstyled shell)
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -24,20 +25,34 @@ const site = 'https://promoter.lunagroup.com.au'
 const url = 'https://reservations.lunagroup.com.au/o/PREVIEW000000000'
 const offer = { amountCents: 20000, url, expiresAt: '2026-12-10T08:00:00Z', boothName: 'Booth 4', capacityMax: 10, payInFull: false }
 
-const venues = [
-  { file: 'email-pump.html', venue: 'Pump Nightclub', venueSlug: 'pump-nightclub', occasion: 'Birthday' },
-  { file: 'email-eclipse.html', venue: 'Eclipse', venueSlug: 'eclipse', occasion: 'Hens party' },
+const emails = [
+  { file: 'email-pump-birthday.html', venue: 'Pump Nightclub', venueSlug: 'pump-nightclub', occasion: 'Birthday' },
+  { file: 'email-pump-hens.html', venue: 'Pump Nightclub', venueSlug: 'pump-nightclub', occasion: 'Hens party' },
+  { file: 'email-pump-bucks.html', venue: 'Pump Nightclub', venueSlug: 'pump-nightclub', occasion: 'Bucks party' },
+  { file: 'email-eclipse-birthday.html', venue: 'Eclipse', venueSlug: 'eclipse', occasion: 'Birthday' },
 ]
-for (const v of venues) {
+for (const v of emails) {
   const m = boothOfferEmail({ first: 'Mia', venue: v.venue, venueSlug: v.venueSlug, occasion: v.occasion, eventDate: '2026-12-12', offer, site })
   writeFileSync(join(out, v.file), m.html)
   console.log(`${v.file}  subject: ${m.subject}  from: ${m.from}`)
 }
 
-const text = boothOfferSmsText({ first: 'Mia', venueName: 'Pump Nightclub', venueSlug: 'pump-nightclub', eventDate: '2026-12-12', amountCents: 20000, url })
-const seg = smsSegments(text)
-writeFileSync(join(out, 'sms.txt'), `${text}\n\n${seg.chars} characters, ${seg.segments} segment(s), ${seg.encoding}\n`)
-console.log(`sms.txt  ${seg.chars} chars, ${seg.segments} segment(s)`)
+const smsOccasions: Array<{ file: string; occasion: string }> = [
+  { file: 'sms-birthday.txt', occasion: 'Birthday' },
+  { file: 'sms-hens.txt', occasion: 'Hens party' },
+  { file: 'sms-bucks.txt', occasion: 'Bucks party' },
+]
+let text = ''
+let seg = { chars: 0, segments: 0, encoding: 'GSM-7' as 'GSM-7' | 'UCS-2' }
+const smsAll: string[] = []
+for (const row of smsOccasions) {
+  text = boothOfferSmsText({ first: 'Mia', venueName: 'Pump Nightclub', venueSlug: 'pump-nightclub', eventDate: '2026-12-12', amountCents: 20000, url, occasion: row.occasion })
+  seg = smsSegments(text)
+  writeFileSync(join(out, row.file), text + "\n\n" + `${seg.chars} characters, ${seg.segments} segment(s), ${seg.encoding}\n`)
+  smsAll.push(`${row.file}  ${seg.chars} chars, ${seg.segments} segment(s)` + "\n" + text)
+  console.log(`${row.file}  ${seg.chars} chars, ${seg.segments} segment(s)`)
+}
+writeFileSync(join(out, 'sms.txt'), smsAll.join("\n\n") + "\n")
 
 const dialog = renderToStaticMarkup(createElement(BoothOfferDialogView, {
   guest: { name: 'Mia Lee', night: '2026-12-12', venue: 'Pump Nightclub', partySize: 6, email: 'mia@example.com', mobile: '0412 345 678' },
@@ -46,7 +61,7 @@ const dialog = renderToStaticMarkup(createElement(BoothOfferDialogView, {
   price: '200', priceError: null, listedCents: 35000, boothId: 'b4', expiresInHours: 72, payInFull: false,
   email: { checked: true, disabled: false, reason: null },
   sms: { checked: true, disabled: false, reason: null },
-  preview: { loading: false, error: null, subject: 'Birthday at Pump: your VIP booth price', summary: ['Make it a booth, Mia', 'Your VIP booth price: $200'], smsText: text, smsChars: seg.chars, smsSegments: seg.segments },
+  preview: { loading: false, error: null, subject: "Happy birthday, Mia: here's our present to you", summary: ["Happy birthday, Mia! Here's our present to you", 'Your VIP booth price: $200'], smsText: text, smsChars: seg.chars, smsSegments: seg.segments },
   step: 'form', confirmLine: 'Send $200 offer to Mia by email + text?', sending: false, sendError: null, results: null,
   canContinue: true, on: NOOP_HANDLERS,
 }))

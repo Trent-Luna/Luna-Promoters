@@ -1,6 +1,7 @@
 import { sendEmail, type SendResult } from './send'
 import { RESERVATIONS, themeFor } from '@/lib/venue-theme'
 import { expiryLabel, formatDollars } from '@/lib/booth-offer'
+import { boothOfferEmailCopy, boothOfferKind } from '@/lib/booth-offer-copy'
 import {
   B, GROUP_PHONE, LUNA_FROM, actionCard, clubSkin, esc, footer, header, helpLine, intro, lunaSkin, nightLabel, para, shell,
   sideCard, siteUrl, venueFrom,
@@ -30,21 +31,14 @@ export interface BoothOfferInput {
   site?: string
 }
 
-const OCCASION_REASON: Record<string, string> = {
-  'Birthday': ' for your birthday',
-  'Hens party': ' for your hens party',
-  'Bucks party': ' for your bucks party',
-}
-
 /**
  * The VIP booth offer, as the venue's own email.
  *
- * Rewritten 3 Dec 2026 for the custom-price offer, and to sit inside
- * Queensland's liquor promotion rules: the price is stated once and plainly
- * ("Your VIP booth price: $200"), with no original or comparison price, no
- * free / complimentary / deal / discount wording, and nothing about drinks.
- * The guest list entry deal no longer rides along: it is in the confirmation
- * email already. The booth is described as a place for the group.
+ * Rewritten 3 Dec 2026 for the custom-price offer. The subject, headline and
+ * lead are built around "Here's our present to you, {first}", adapted to
+ * birthday, hens or bucks. The present is the VIP booth at the stated price
+ * ("Your VIP booth price: $200"): never free, no drinks, no was/now price,
+ * and nothing about bottles. Queensland liquor-promotion rules apply.
  */
 export function boothOfferEmail(o: BoothOfferInput): { subject: string; from: string; html: string } {
   const site = (o.site || siteUrl()).replace(/\/$/, '')
@@ -58,9 +52,13 @@ export function boothOfferEmail(o: BoothOfferInput): { subject: string; from: st
   const venuePage = theme ? `${RESERVATIONS}/on/${theme.onKey}` : RESERVATIONS
 
   const kicker = occ ? `${esc(occ)} at ${esc(short)}` : `VIP booth at ${esc(short)}`
-  const lead = night
-    ? `You&rsquo;re on the list for ${night}. Bring the group together in a VIP booth of your own.`
-    : 'Bring the group together in a VIP booth of your own.'
+  const copy = boothOfferEmailCopy({
+    kind: boothOfferKind(o.occasion),
+    first: o.first || 'there',
+    night,
+    price: offer ? formatDollars(offer.amountCents) : null,
+  })
+  const lead = copy.lead.replace(/'/g, '&rsquo;')
 
   let offerRows: string[] = []
   if (offer) {
@@ -87,7 +85,7 @@ export function boothOfferEmail(o: BoothOfferInput): { subject: string; from: st
     header(s, 200),
     intro(s, {
       kicker,
-      headline: `Make it a booth, ${esc(o.first || 'there')}`,
+      headline: esc(copy.headline),
       lead,
     }),
     ...offerRows,
@@ -102,15 +100,11 @@ export function boothOfferEmail(o: BoothOfferInput): { subject: string; from: st
     helpLine(s, theme
       ? `Questions about your booth? Call ${esc(short)} on <b style="color:${s.ink}">${GROUP_PHONE}</b>.`
       : `Questions about your booth? Call us on <b style="color:${s.ink}">${GROUP_PHONE}</b>.`),
-    footer(s, `You're getting this because you're on the ${esc(short)} guest list${OCCASION_REASON[occ] ?? ''}.`),
+    footer(s, `You're getting this because you're on the ${esc(short)} guest list${copy.footerReason}.`),
   ]
 
-  const where = occ ? `${occ} at ${short}` : short
-  const subject = offer ? `${where}: your VIP booth price` : `${where}: book a VIP booth`
-  const day = night ? night.split(' ')[0] : null
-  const preheader = offer
-    ? `Your VIP booth price${day ? ` for ${day}` : ''}: ${formatDollars(offer.amountCents)}. This link is just for you.`
-    : day ? `You're on the list for ${day}. Here's how to make it a booth.` : "Here's how to make it a booth."
+  const subject = copy.subject
+  const preheader = copy.preheader
   return { subject, from: theme ? venueFrom(o.venue) : LUNA_FROM, html: shell(s, subject, preheader, rows) }
 }
 
@@ -118,8 +112,14 @@ export function boothOfferEmail(o: BoothOfferInput): { subject: string; from: st
 export function boothOfferEmailSummary(o: BoothOfferInput): string[] {
   const offer = o.offer
   const short = themeFor(o.venueSlug)?.short ?? ((o.venue || '').trim() || 'Luna Group')
-  const lines = [`Make it a booth, ${o.first || 'there'}`]
-  if (o.eventDate) lines.push(`You're on the list for ${nightLabel(o.eventDate)}.`)
+  const copy = boothOfferEmailCopy({
+    kind: boothOfferKind(o.occasion),
+    first: o.first || 'there',
+    night: o.eventDate ? nightLabel(o.eventDate) : null,
+    price: offer ? formatDollars(offer.amountCents) : null,
+  })
+  const lines = [copy.headline]
+  if (copy.lead) lines.push(copy.lead)
   if (offer) {
     lines.push(`Your VIP booth price: ${formatDollars(offer.amountCents)}`)
     if (offer.boothName) lines.push(`Booth: ${offer.boothName}${offer.capacityMax ? ` (seats up to ${offer.capacityMax})` : ''}`)

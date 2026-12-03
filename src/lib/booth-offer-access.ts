@@ -1,12 +1,15 @@
 /**
- * Who may send a custom-price VIP booth offer (Trent, 3 Dec 2026: "only
- * managers or me").
+ * Who may send a custom-price VIP booth offer (Trent, 3 Dec 2026:
+ * "Only me and venue managers can send booth offers").
  *
- *   admin          → yes, any venue. If BOOTH_OFFER_ADMIN_EMAILS is set
- *                    (comma-separated, any case), only the admins on it.
- *   venue_manager  → yes, for a venue they manage. The allow-list does not
- *                    apply to managers.
- *   reception, promoter, signed out → no.
+ *   Trent            → yes, any venue. Matched by login email. The only
+ *                      Promoters login that is clearly his is
+ *                      trent@lunagroup.com.au (case-insensitive). Extra
+ *                      owner logins can be listed in BOOTH_OFFER_OWNER_EMAILS.
+ *                      Being an admin is not enough: reception@, marketing@,
+ *                      the lawyer and the hotmail admin cannot send.
+ *   venue_manager    → yes, for a venue they manage.
+ *   other admins, reception, promoter, signed out → no.
  *
  * Enforced on the server in every booth-offer action; the hidden button on
  * the Guest lists screen is a courtesy, not the control.
@@ -21,6 +24,9 @@ export interface OfferSession {
   venueIds: string[]
 }
 
+/** Promoters logins that are clearly Trent's. Only this one exists today. */
+export const TRENT_EMAILS = ['trent@lunagroup.com.au'] as const
+
 /** BOOTH_OFFERS_ENABLED === '1'. Off: the button is disabled and every action refuses. */
 export function boothOffersEnabled(): boolean {
   return process.env.BOOTH_OFFERS_ENABLED === '1'
@@ -31,18 +37,17 @@ export function boothOfferSmsEnabled(): boolean {
   return process.env.BOOTH_OFFER_SMS_ENABLED === '1'
 }
 
-/** The admin allow-list, lower-cased, or null when it is not set (every admin allowed). */
-export function adminAllowList(): string[] | null {
-  const raw = process.env.BOOTH_OFFER_ADMIN_EMAILS
-  if (!raw || !raw.trim()) return null
-  const list = raw.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)
-  return list.length ? list : null
+function ownerExtras(): string[] {
+  const raw = process.env.BOOTH_OFFER_OWNER_EMAILS
+  if (!raw) return []
+  return raw.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)
 }
 
-function adminMay(s: OfferSession): boolean {
-  if (!(s.roles as string[]).includes('admin')) return false
-  const list = adminAllowList()
-  return !list || list.includes(String(s.email ?? '').trim().toLowerCase())
+/** Is this login Trent (or an extra owner email)? Case-insensitive. */
+export function isBoothOfferOwner(email: string | null | undefined): boolean {
+  const e = String(email ?? '').trim().toLowerCase()
+  if (!e) return false
+  return (TRENT_EMAILS as readonly string[]).includes(e) || ownerExtras().includes(e)
 }
 
 function managerMay(s: OfferSession, venueId: string | null | undefined): boolean {
@@ -52,7 +57,7 @@ function managerMay(s: OfferSession, venueId: string | null | undefined): boolea
 /** May this session send a booth offer for a registration at `venueId`? */
 export function canSendBoothOffer(s: OfferSession | null | undefined, venueId: string | null | undefined): boolean {
   if (!s) return false
-  return adminMay(s) || managerMay(s, venueId)
+  return isBoothOfferOwner(s.email) || managerMay(s, venueId)
 }
 
 /**
@@ -62,7 +67,7 @@ export function canSendBoothOffer(s: OfferSession | null | undefined, venueId: s
  */
 export function canSendBoothOfferSomewhere(s: OfferSession | null | undefined): boolean {
   if (!s) return false
-  return adminMay(s) || ((s.roles as string[]).includes('venue_manager') && s.venueIds.length > 0)
+  return isBoothOfferOwner(s.email) || ((s.roles as string[]).includes('venue_manager') && s.venueIds.length > 0)
 }
 
 /** Why not, in words for the pop-up, or null when allowed. */
@@ -70,7 +75,6 @@ export function boothOfferDenial(s: OfferSession | null | undefined, venueId: st
   if (canSendBoothOffer(s, venueId)) return null
   if (!s) return 'Sign in to send booth offers.'
   const roles = s.roles as string[]
-  if (roles.includes('admin')) return 'Booth offers are limited to named admins on this deployment.'
   if (roles.includes('venue_manager')) return 'You can only send booth offers for venues you manage.'
-  return 'Only venue managers can send booth offers.'
+  return 'Only Trent and venue managers can send booth offers.'
 }

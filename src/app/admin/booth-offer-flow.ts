@@ -24,6 +24,7 @@ import { revalidatePath } from 'next/cache'
 import {
   boothOfferDenial, boothOfferSmsEnabled, boothOffersEnabled, canSendBoothOffer,
 } from '@/lib/booth-offer-access'
+import { BOOTH_OFFER_OCCASION_MESSAGE, isBoothOfferOccasion } from '@/lib/booth-offer-copy'
 import {
   channelsLabel, firstName, formatDollars, parseOfferInput, smsEligibility,
   type ChannelResult, type OfferChannel,
@@ -125,6 +126,7 @@ async function authorise(registrationId: string): Promise<
   const venueSlug = reservationsSlug(reg.venues?.slug)
   if (!venueSlug) return { ok: false, error: UNMAPPED_VENUE_MESSAGE }
   if (!reg.events?.event_date) return { ok: false, error: 'This guest has no night set.' }
+  if (!isBoothOfferOccasion(reg.special_occasion)) return { ok: false, error: BOOTH_OFFER_OCCASION_MESSAGE }
 
   return { ok: true, session: { userId: s!.userId, email: s!.email }, reg, optoutKnown, venueSlug, svc }
 }
@@ -205,6 +207,7 @@ export async function previewBoothOfferFlow(registrationId: string, input: unkno
   const text = boothOfferSmsText({
     first: a.reg.guests?.first_name, venueName: a.reg.venues?.name, venueSlug: a.reg.venues?.slug,
     eventDate: a.reg.events!.event_date!, amountCents: v.amountCents, url: PREVIEW_URL,
+    occasion: a.reg.special_occasion,
   })
   return {
     ok: true,
@@ -276,7 +279,7 @@ export async function sendBoothOfferFlow(registrationId: string, input: unknown)
       results.push({ channel: 'sms', sent: false, message: 'Text not sent: SMS not configured.' })
     } else {
       const outcome = await sendBoothOfferSms(g?.mobile, {
-        first: g?.first_name, venueName: reg.venues?.name, venueSlug: reg.venues?.slug, eventDate, amountCents: v.amountCents, url: minted.url,
+        first: g?.first_name, venueName: reg.venues?.name, venueSlug: reg.venues?.slug, eventDate, amountCents: v.amountCents, url: minted.url, occasion: reg.special_occasion,
       }).catch(() => 'failed' as const)
       results.push(outcome === 'sent'
         ? { channel: 'sms', sent: true, message: 'Text sent.' }

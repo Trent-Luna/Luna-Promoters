@@ -7,7 +7,7 @@
  * confirms, and sends. Replaces the old one-click send.
  *
  * Everything the pop-up shows about permission and consent is a convenience:
- * the server actions check the session, the venue, consent and the price
+ * the server actions check the session, the venue, the occasion, opt-out and the price
  * again on every call.
  */
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'

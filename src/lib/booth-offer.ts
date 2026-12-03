@@ -11,7 +11,7 @@
  * share one set of rules.
  */
 
-export const OFFER_MIN_CENTS = 5_000          // $50
+export const OFFER_MIN_CENTS = 15_000         // $150 (Trent, 3 Dec 2026)
 export const OFFER_MAX_CENTS = 2_000_000      // $20,000: a typo guard, the listed price is the real cap
 export const OFFER_EXPIRY_HOURS = [24, 48, 72] as const
 export const OFFER_DEFAULT_EXPIRY = 72
@@ -105,20 +105,22 @@ export function priceProblem(typed: string, listedCents: number | null | undefin
 }
 
 /**
- * May this guest be texted? A mobile, marketing consent given at sign-up, and
- * not opted out. When the opt-out column cannot be read yet (migration 0062
- * not applied) the answer is no: an unknown opt-out is not a yes.
+ * May this guest be texted?
+ *
+ * Trent, 3 Dec 2026: "Anybody we send to as it's not marketing it's a gift."
+ * A valid mobile is enough. Marketing consent is not required. Anyone who
+ * has opted out (`marketing_optout`) is still skipped, and when the opt-out
+ * column cannot be read yet (migration 0062 not applied) the answer is no.
  */
 export function smsEligibility(g: {
   mobile: string | null | undefined
-  marketingConsent: boolean | null | undefined
+  marketingConsent?: boolean | null | undefined
   marketingOptout: boolean | null | undefined
   optoutKnown?: boolean
 }): { allowed: boolean; reason: string | null } {
   if (!String(g.mobile ?? '').trim()) return { allowed: false, reason: 'No mobile on file.' }
   if (g.optoutKnown === false) return { allowed: false, reason: 'Opt-out status not available yet (migration 0062).' }
   if (g.marketingOptout === true) return { allowed: false, reason: 'Guest has opted out of texts.' }
-  if (g.marketingConsent !== true) return { allowed: false, reason: 'Guest did not agree to marketing at sign-up.' }
   return { allowed: true, reason: null }
 }
 

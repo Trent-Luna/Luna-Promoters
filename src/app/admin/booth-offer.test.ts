@@ -106,7 +106,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.unstubAllGlobals()
-  for (const k of ['BOOTH_OFFERS_ENABLED', 'BOOTH_OFFER_SMS_ENABLED', 'RESERVATIONS_BASE_URL', 'BOOTH_OFFER_API_SECRET', 'BOOTH_OFFER_ADMIN_EMAILS',
+  for (const k of ['BOOTH_OFFERS_ENABLED', 'BOOTH_OFFER_SMS_ENABLED', 'RESERVATIONS_BASE_URL', 'BOOTH_OFFER_API_SECRET', 'BOOTH_OFFER_OWNER_EMAILS',
     'RESEND_API_KEY', 'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM_NUMBER', 'NEXT_PUBLIC_SITE_URL']) delete process.env[k]
 })
 
@@ -134,13 +134,13 @@ describe('sendBoothOffer: the happy path', () => {
 
     const email = JSON.parse(sentTo('api.resend.com')[0].init.body)
     expect(email.to).toEqual(['mia@example.com'])
-    expect(email.subject).toBe('Birthday at Pump: your VIP booth price')
+    expect(email.subject).toBe("Happy birthday, Mia: here's our present to you")
     expect(email.html).toContain('Your VIP booth price: $200')
     expect(email.html).toContain(OFFER_URL)
 
     const sms = sentTo('api.twilio.com')[0].init.body as URLSearchParams
     expect(sms.get('To')).toBe('+61412345678')
-    expect(sms.get('Body')).toBe(`Luna Group: Mia, your VIP booth at Pump on Sat 12 Dec is $200. Book here: ${OFFER_URL} Reply STOP to opt out.`)
+    expect(sms.get('Body')).toBe(`Luna Group: Happy birthday, Mia! Here's our present to you. $200, Pump. ${OFFER_URL} Reply STOP to opt out.`)
 
     expect(h.updates).toHaveLength(1)
     expect(h.updates[0]).toMatchObject({
@@ -163,7 +163,7 @@ describe('sendBoothOffer: the happy path', () => {
     expect(leaks).not.toContain(API_SECRET)
   })
 
-  it('an admin may send for any venue', async () => {
+  it('Trent may send for any venue', async () => {
     h.session = { userId: 'u2', email: 'trent@lunagroup.com.au', roles: ['admin'], venueIds: [] }
     expect((await sendBoothOffer('reg-1', input)).ok).toBe(true)
   })
@@ -184,13 +184,28 @@ describe('sendBoothOffer: who may send', () => {
     await expect(sendBoothOffer('reg-1', input)).rejects.toThrow('Not authorised')
     expect(calls).toHaveLength(0)
   })
-  it('the admin allow-list keeps other admins out, and lets managers through', async () => {
-    process.env.BOOTH_OFFER_ADMIN_EMAILS = 'trent@lunagroup.com.au'
-    h.session = { userId: 'u4', email: 'ops@lunagroup.com.au', roles: ['admin'], venueIds: [] }
-    expect(await sendBoothOffer('reg-1', input)).toEqual({ ok: false, error: 'Booth offers are limited to named admins on this deployment.' })
+  it('other admins cannot send; Trent and venue managers can', async () => {
+    for (const email of ['ops@lunagroup.com.au', 'marketing@lunagroup.com.au', 'reception@lunagroup.com.au', 'cody@becklaw.com.au', 'asolito@hotmail.com']) {
+      h.session = { userId: 'u4', email, roles: ['admin'], venueIds: [] }
+      expect(await sendBoothOffer('reg-1', input), email).toEqual({ ok: false, error: 'Only Trent and venue managers can send booth offers.' })
+    }
+    expect(mintCalls()).toHaveLength(0)
     h.session = { userId: 'u5', email: 'TRENT@lunagroup.com.au', roles: ['admin'], venueIds: [] }
     expect((await sendBoothOffer('reg-1', input)).ok).toBe(true)
     h.session = { userId: 'u1', email: 'mgr@pump.com', roles: ['venue_manager'], venueIds: [PUMP] }
+    expect((await sendBoothOffer('reg-1', input)).ok).toBe(true)
+  })
+  it('refuses engagement, anniversary and graduation, and accepts hens/bucks variants, before minting', async () => {
+    for (const occasion of ['engagement', 'Engagement party', 'anniversary', 'graduation', '', null]) {
+      h.reg!.special_occasion = occasion
+      expect(await sendBoothOffer('reg-1', input), String(occasion)).toEqual({
+        ok: false, error: 'Booth offers are only for birthday, hens and bucks parties.',
+      })
+    }
+    expect(mintCalls()).toHaveLength(0)
+    h.reg!.special_occasion = "hen's night"
+    expect((await sendBoothOffer('reg-1', input)).ok).toBe(true)
+    h.reg!.special_occasion = "buck's party"
     expect((await sendBoothOffer('reg-1', input)).ok).toBe(true)
   })
   it('refuses everything while the switch is off', async () => {
@@ -212,7 +227,7 @@ describe('sendBoothOffer: who may send', () => {
 
 describe('sendBoothOffer: input and consent', () => {
   it.each([
-    [{ ...input, amountCents: 4000 }, /at least \$50/],
+    [{ ...input, amountCents: 14900 }, /at least \$150/],
     [{ ...input, amountCents: 199.99 }, /whole number/],
     [{ ...input, boothId: 'not-a-uuid' }, /Pick a booth/],
     [{ ...input, channels: [] }, /email, text or both/],
@@ -238,11 +253,11 @@ describe('sendBoothOffer: input and consent', () => {
     expect(mintCalls()).toHaveLength(0)
     expect((await sendBoothOffer('reg-1', { ...input, channels: ['sms'] })).ok).toBe(true)
   })
-  it('no marketing consent: no text', async () => {
+  it('no marketing consent: still texts, because the offer is a gift', async () => {
     h.reg!.marketing_consent = false
-    expect((await sendBoothOffer('reg-1', input)).error).toBe("Can't text this guest: Guest did not agree to marketing at sign-up.")
-    expect(mintCalls()).toHaveLength(0)
-    expect(sentTo('api.twilio.com')).toHaveLength(0)
+    const res = await sendBoothOffer('reg-1', input)
+    expect(res.ok).toBe(true)
+    expect(sentTo('api.twilio.com')).toHaveLength(1)
   })
   it('opted out: never texted', async () => {
     h.reg!.guests.marketing_optout = true
@@ -340,9 +355,9 @@ describe('listBoothOfferBooths and previewBoothOffer', () => {
     })
   })
   it('reports why a guest cannot be texted', async () => {
-    h.reg!.marketing_consent = false
+    h.reg!.guests.marketing_optout = true
     const res = await listBoothOfferBooths('reg-1')
-    expect(res.ok && res.guest.sms).toEqual({ allowed: false, reason: 'Guest did not agree to marketing at sign-up.' })
+    expect(res.ok && res.guest.sms).toEqual({ allowed: false, reason: 'Guest has opted out of texts.' })
   })
   it('is closed to the wrong venue and to reception', async () => {
     h.reg!.venue_id = 'venue-other'
@@ -356,9 +371,9 @@ describe('listBoothOfferBooths and previewBoothOffer', () => {
     const res = await previewBoothOffer('reg-1', input)
     expect(res.ok).toBe(true)
     if (!res.ok) return
-    expect(res.email.subject).toBe('Birthday at Pump: your VIP booth price')
+    expect(res.email.subject).toBe("Happy birthday, Mia: here's our present to you")
     expect(res.email.summary).toContain('Your VIP booth price: $200')
-    expect(res.sms.text).toMatch(/^Luna Group: Mia, your VIP booth at Pump on Sat 12 Dec is \$200\. Book here: \S+ Reply STOP to opt out\.$/)
+    expect(res.sms.text).toMatch(/^Luna Group: Happy birthday, Mia! Here's our present to you\. \$200, Pump\. \S+ Reply STOP to opt out\.$/)
     expect(res.sms.encoding).toBe('GSM-7')
     expect(res.sms.segments).toBe(1)
     expect(mintCalls()).toHaveLength(0)
