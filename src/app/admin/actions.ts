@@ -2,6 +2,7 @@
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { getSession, hasRole } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
+import type { BoothOfferInput } from '@/lib/booth-offer'
 
 async function ensureAdmin() {
   const s = await getSession()
@@ -392,33 +393,28 @@ export async function deleteSourceLink(id: string) {
   revalidatePath('/admin/mylink')
 }
 
-// ---------- Occasion follow-through ----------
+// ---------- Occasion follow-through: the custom-price VIP booth offer ----------
 /**
- * Sends a birthday / hens / bucks guest the VIP booth offer for their venue —
- * the same content the confirmation email carries, as a follow-up the venue
- * can trigger when it wants the table. Stamped so it is not sent twice.
+ * Trent, 3 Dec 2026: a manager (or Trent) types the VIP booth price and the
+ * guest gets a one-off link locked to it, by email and text. Reservations
+ * mints the offer; this app sends it. The logic, and why each step is where it
+ * is, lives in ./booth-offer-flow.ts. Every one of these checks the session
+ * and the registration's venue on the server (canSendBoothOffer), whatever
+ * the screen shows.
  */
-export async function sendBoothOffer(registrationId: string): Promise<{ ok: boolean; reason?: string }> {
-  const s = await ensureManager()
-  const svc = createServiceClient()
-  const { data: reg } = await svc.from('guest_registrations')
-    .select('id,venue_id,special_occasion,booth_offer_sent_at,guests(first_name,email),venues(name,slug),events(event_date)')
-    .eq('id', registrationId).maybeSingle()
-  if (!reg) return { ok: false, reason: 'not_found' }
-  if (!s.roles.includes('admin') && !s.venueIds.includes((reg as any).venue_id)) return { ok: false, reason: 'not_authorised' }
-  const g: any = (reg as any).guests
-  if (!g?.email) return { ok: false, reason: 'no_email' }
-  const { sendBoothOfferEmail } = await import('@/lib/email/guests')
-  const sent = await sendBoothOfferEmail({
-    to: g.email, first: g.first_name || 'there',
-    venue: (reg as any).venues?.name || 'Luna Group', venueSlug: (reg as any).venues?.slug,
-    occasion: (reg as any).special_occasion, eventDate: (reg as any).events?.event_date,
-  })
-  if (!sent.ok) return { ok: false, reason: sent.reason }
-  await svc.from('guest_registrations').update({ booth_offer_sent_at: new Date().toISOString() }).eq('id', registrationId)
-  await svc.rpc('log_action', { p_action: 'booth_offer_sent', p_user: s.userId, p_venue: (reg as any).venue_id, p_notes: (reg as any).special_occasion ?? null })
-  revalidatePath('/admin/guestlists')
-  return { ok: true }
+export async function listBoothOfferBooths(registrationId: string) {
+  const { listBoothOfferBoothsFlow } = await import('./booth-offer-flow')
+  return listBoothOfferBoothsFlow(registrationId)
+}
+
+export async function previewBoothOffer(registrationId: string, input: BoothOfferInput) {
+  const { previewBoothOfferFlow } = await import('./booth-offer-flow')
+  return previewBoothOfferFlow(registrationId, input)
+}
+
+export async function sendBoothOffer(registrationId: string, input: BoothOfferInput) {
+  const { sendBoothOfferFlow } = await import('./booth-offer-flow')
+  return sendBoothOfferFlow(registrationId, input)
 }
 
 // ---------- The pass for a guest staff added ----------

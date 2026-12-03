@@ -153,7 +153,7 @@ export async function OccasionPage({
         <section className="mt-[22px] flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#262236] bg-[#15131F] px-[18px] py-4">
           <div className="min-w-0 flex-[1_1_220px]">
             <div className="text-[15px] font-bold text-white">{o.boothTitle}</div>
-            <div className="mt-0.5 text-[13px] leading-normal text-[#A5A0BD]">A VIP booth with bottle service for the whole group.</div>
+            <div className="mt-0.5 text-[13px] leading-normal text-[#A5A0BD]">A private VIP booth with seats for the whole group.</div>
           </div>
           <a href={RESERVATIONS_URL} className="inline-flex min-h-[44px] items-center rounded-xl border-2 border-[#A78BFA] px-4 text-[13px] font-bold text-[#C4B5FD] hover:text-white">
             Book a VIP booth
@@ -161,7 +161,7 @@ export async function OccasionPage({
         </section>
 
         <p className="mt-[26px] text-[11px] leading-[1.75] text-[#8C88A3]">
-          The deal: free entry for a group of five or more arriving before 10:30pm, plus a complimentary all-night VIP
+          The deal: free entry for a group of five or more arriving before 10:30pm, plus an all-night VIP
           wristband for {o.honour === 'you' ? 'the birthday person' : o.honour}, within two weeks of the celebration. Guest list
           entry is subject to availability, venue capacity, dress code, valid 18+ photo ID and management discretion.
         </p>

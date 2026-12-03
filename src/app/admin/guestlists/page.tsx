@@ -5,6 +5,7 @@ import { AppShell } from '@/components/AppShell'
 import { navForRoles } from '@/components/nav'
 import { Icon } from '@/components/icons'
 import { GuestlistManager } from './manager'
+import { boothOffersEnabled, canSendBoothOfferSomewhere } from '@/lib/booth-offer-access'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,7 +25,8 @@ export default async function AdminGuestlists({ searchParams }: { searchParams: 
     <AppShell nav={navForRoles(s.roles)} current="/admin/guestlists" title="Guestlists"
       subtitle="Build and manage a night's list — venue and date first, then guests."
       right={<a href="/admin/exports" className="btn-ghost !py-2 !px-3 text-sm"><Icon name="download" size={14} /> Export night</a>}>
-      <GuestlistManager venues={venues ?? []} initialVenue={venue} initialDate={date} canToggle />
+      <GuestlistManager venues={venues ?? []} initialVenue={venue} initialDate={date} canToggle
+        canOffer={canSendBoothOfferSomewhere(s)} offersEnabled={boothOffersEnabled()} />
     </AppShell>
   )
 }
