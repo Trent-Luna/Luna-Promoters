@@ -45,7 +45,7 @@ describe('Satin pass', () => {
 
   it('shows the birthday guest list deal, and no booth card', () => {
     const html = satinPassHtml({ ...base, occasion: 'Birthday' })
-    expect(html).toContain('Your birthday deal')
+    expect(html).toContain('Birthday night, sorted')
     expect(html).toContain('all-night VIP wristband')
     expect(html).not.toContain('VIP booth')
     expect(satinPassHtml(base)).not.toContain('birthday deal')

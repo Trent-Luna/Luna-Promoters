@@ -55,7 +55,7 @@ describe('venue-branded confirmation', () => {
     const html = brandedHtml({ ...base, theme: THEMES['eclipse'], occasion: 'Birthday', ownerGuestList: true })
     expect(html).toContain('Birthday night, sorted')
     expect(html).not.toMatch(/on us|complimentary|bar access|bottle/i)
-    expect(html).toContain('Your birthday deal')
+    expect(html).toContain('Birthday night, sorted')
     expect(html).toContain('for the birthday star')
     expect(html).toContain("Owner's guest list")
     expect(html).toContain('Birthday packages can be added')

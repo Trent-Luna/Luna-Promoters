@@ -114,9 +114,9 @@ export interface OccasionDeal {
 }
 
 const DEAL_NAMES: Record<string, { label: string; title: string }> = {
-  'Birthday': { label: 'Birthday night, sorted', title: 'Your birthday deal' },
-  'Hens party': { label: 'Hens night, sorted', title: 'Your hens night deal' },
-  'Bucks party': { label: 'Bucks night, sorted', title: 'Your bucks night deal' },
+  'Birthday': { label: 'Birthday night, sorted', title: 'Birthday night, sorted' },
+  'Hens party': { label: 'Hens night, sorted', title: 'Hens night, sorted' },
+  'Bucks party': { label: 'Bucks night, sorted', title: 'Bucks night, sorted' },
 }
 
 export function occasionDeal(occasion: string | null | undefined): OccasionDeal | null {
