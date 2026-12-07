@@ -10,7 +10,7 @@ export function FollowBar({ url, panel, line, ink }: { url: string | null | unde
   if (!href) return null
   return (
     <a href={href} target="_blank" rel="noopener noreferrer"
-      className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-[10px] border px-3 py-2.5 no-underline"
+      className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-2 rounded-[10px] border px-2.5 py-2.5 no-underline"
       style={{ background: panel, borderColor: line }}>
       <span className="flex min-w-0 flex-auto items-center gap-2">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" className="block shrink-0">
@@ -18,7 +18,7 @@ export function FollowBar({ url, panel, line, ink }: { url: string | null | unde
         </svg>
         <span className="text-[13px] leading-[1.35]" style={{ color: ink }}>{FOLLOW_TEXT}</span>
       </span>
-      <span className="shrink-0 whitespace-nowrap rounded-[2px] px-[11px] py-1.5 text-xs font-bold text-white"
+      <span className="shrink-0 whitespace-nowrap rounded-[2px] px-[10px] py-1.5 text-xs font-bold text-white"
         style={{ background: WHATSAPP_GREEN }}>{FOLLOW_BUTTON}</span>
     </a>
   )
