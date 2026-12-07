@@ -6,6 +6,7 @@ import { fmtDate, fmtTime } from '@/lib/format'
 import { cutoffLabel, cutoffLabelFromInstant } from '@/lib/guestlist-cutoff'
 import { SISTERS, THEME_FONTS_URL, nightParts, rgba, tones, type VenueTheme } from '@/lib/venue-theme'
 import { CalendarShare } from './actions'
+import { FollowBar } from './follow-bar'
 import { GroupInvite, type Member } from './group'
 import { namesLine, plusLabel } from '@/lib/party'
 
@@ -14,10 +15,12 @@ import { namesLine, plusLabel } from '@/lib/party'
  * branded confirmation email. Same pieces as the plain pass — QR, save to
  * photos, calendar, invite, bringing friends — restyled through CSS variables.
  */
-export function BrandedPass({ reg, theme: v, token, members, site, upcoming, crew = null }: {
+export function BrandedPass({ reg, theme: v, token, members, site, upcoming, crew = null, whatsappUrl = null }: {
   reg: any; theme: VenueTheme; token: string; members: Member[]; site: string; upcoming: boolean
   /** The birthday / hens / bucks crew link card (0053), when this guest is a host. */
   crew?: ReactNode
+  /** venues.whatsapp_channel_url (0044); no follow bar when unset. */
+  whatsappUrl?: string | null
 }) {
   const { panel, line, muted } = tones(v)
   const n = nightParts(reg.event_date)
@@ -140,6 +143,7 @@ export function BrandedPass({ reg, theme: v, token, members, site, upcoming, cre
           <CalendarShare title={`${reg.venue_name}`} date={reg.event_date} start={reg.start_time} end={reg.end_time}
             promoterLink={promoterLink} qrUrl={checkInUrl} />
         </div>
+        <FollowBar url={whatsappUrl} panel={panel} line={line} ink={v.ink} />
 
         {/* A party night brings friends on this one QR, so the separate
             invite-a-friend flow (each friend their own QR) is not offered. */}

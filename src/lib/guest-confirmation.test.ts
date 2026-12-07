@@ -81,6 +81,20 @@ describe('sendGuestConfirmation', () => {
     expect(body.html).not.toContain('11pm')
   })
 
+  it('puts the venue channel in the follow bar, tagged for the email', async () => {
+    h.reg = reg({ venues: { name: 'Eclipse', slug: 'eclipse', guestlist_until: '23:00:00', whatsapp_channel_url: 'https://whatsapp.com/channel/abc' } })
+    await sendGuestConfirmation('tok-1')
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body)
+    expect(body.html).toContain('href="https://whatsapp.com/channel/abc?utm_source=guestlist_email&amp;utm_medium=whatsapp_bar"')
+    expect(body.html).toContain('New nights and artists first.')
+  })
+
+  it('has no follow bar for a venue with no channel (Pump)', async () => {
+    await sendGuestConfirmation('tok-1')
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body)
+    expect(body.html).not.toContain('WhatsApp')
+  })
+
   it('keeps the venue cut-off when the night has none of its own', async () => {
     await sendGuestConfirmation('tok-1')
     const body = JSON.parse(fetchMock.mock.calls[0][1].body)

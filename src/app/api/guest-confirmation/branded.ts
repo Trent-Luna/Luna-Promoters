@@ -8,7 +8,8 @@
  * buttons stack on a phone.
  *
  * Same content as before: QR, pass link, cut-off, occasion deal, owner's-list
- * wording, party nights, the venue's WhatsApp channel.
+ * wording, party nights, the venue's WhatsApp channel (a follow bar under the
+ * buttons since 7 Dec 2026, in place of the footer pill).
  *
  * Email-safe on purpose: tables, inline styles, hosted images. Gmail and
  * Outlook ignore web fonts, so headings fall back to the stacks in the theme;
@@ -19,7 +20,7 @@ import { RESERVATIONS, nightParts, type VenueTheme } from '@/lib/venue-theme'
 import { occasionBoothCopy, occasionDeal } from '@/lib/occasion-packages'
 import { groupPhrase, namesLine, shortTime } from '@/lib/party'
 import {
-  B, band, buttons, clubSkin, dealCard, esc, footer, header, intro, know, para, qrBody, shell, sideCard, ticket, tones, venueFrom,
+  B, band, buttons, clubSkin, dealCard, esc, footer, header, intro, know, para, qrBody, shell, sideCard, ticket, venueFrom, whatsappBar,
 } from '@/lib/email/blocks'
 
 /** A party night (migration 0051): its name, look and the guest's group. */
@@ -70,7 +71,6 @@ export function brandedHtml(i: BrandedInput): string {
   const v = i.theme
   const site = i.site.replace(/\/$/, '')
   const s = clubSkin(v, site, i.venueName)
-  const { line } = tones(s)
   const n = nightParts(i.eventDate)
   const pass = `${site}/g/${i.token}`
   const qr = `${site}/api/qr/${i.token}`
@@ -103,9 +103,6 @@ export function brandedHtml(i: BrandedInput): string {
   const friendsLine = p
     ? (p.included ? para(s, `<b style="color:${s.ink}">On the night:</b> ${esc(p.included)}`, { top: 16, size: 13.5 }) : '')
     : para(s, `<b style="color:${s.ink}">Bringing friends?</b> Everyone needs their own QR. Add them from your pass and we&rsquo;ll send each one theirs.`, { top: 16, size: 13.5 })
-  const whatsapp = i.whatsappUrl
-    ? `<tr><td align="center" style="padding-top:12px"><a href="${esc(i.whatsappUrl)}" style="${B(s, 12.5, s.ink, `text-decoration:none;border:1px solid ${line};border-radius:999px;padding:8px 16px;display:inline-block`)}"><span style="color:#25D366">&#9679;</span>&nbsp; Follow ${esc(v.short)} on WhatsApp</a></td></tr>`
-    : ''
 
   const rows = [
     header(s),
@@ -127,6 +124,8 @@ export function brandedHtml(i: BrandedInput): string {
     eventLine,
     buttons(s, ['Open my pass', pass], ['Add to calendar', cal]),
     friendsLine,
+    // 7 Dec 2026: the follow bar under the buttons replaces the footer pill.
+    whatsappBar(s, i.whatsappUrl, 'guestlist_email'),
     deal ? dealCard(s, deal) : '',
     sideCard(s, {
       image: s.hero,
@@ -142,7 +141,7 @@ export function brandedHtml(i: BrandedInput): string {
         ? ['Your group', 'Come together, or show the same QR again when the rest arrive.']
         : ['One each', 'Only checked-in guests count toward rewards.'],
     ]),
-    footer(s, `You're getting this because you ${p ? `registered for the ${esc(p.eventName)}` : `joined the ${esc(v.short)} guest list`}.`, { extra: whatsapp }),
+    footer(s, `You're getting this because you ${p ? `registered for the ${esc(p.eventName)}` : `joined the ${esc(v.short)} guest list`}.`),
   ]
 
   const subject = brandedSubject(i)
