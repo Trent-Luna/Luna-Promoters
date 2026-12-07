@@ -13,6 +13,7 @@ import { GroupInvite, type Member } from './group'
 import { CrewCard, type CrewInfo } from './crew'
 import { BrandedPass } from './branded'
 import { themeFor } from '@/lib/venue-theme'
+import { venueChannelFor } from '@/lib/whatsapp'
 
 export const dynamic = 'force-dynamic'
 
@@ -30,7 +31,13 @@ export default async function GuestQR({ params }: { params: Promise<{ token: str
   const dateLabel = `${fmtDate(reg.event_date)}${reg.start_time ? ` · ${fmtTime(reg.start_time)}` : ''}`
   // guestlist_closes_at is the event cut-off when the night has one, otherwise the venue time.
   const untilLabel = cutoffLabelFromInstant(reg.guestlist_closes_at) ?? cutoffLabel(reg.guestlist_until)
-  const eventNote = await eventNoteFor(reg.venue_slug, reg.event_date)
+  // Venues with their own look get the branded pass; others keep this one.
+  const theme = themeFor(reg.venue_slug)
+  const [eventNote, whatsappUrl] = await Promise.all([
+    eventNoteFor(reg.venue_slug, reg.event_date),
+    // Only the branded pass shows the follow bar (Silk has no theme or channel).
+    theme ? venueChannelFor(reg.venue_slug) : Promise.resolve(null),
+  ])
   const pass = { ...reg, event_note: eventNote }
   const upcoming = reg.event_date >= new Date(Date.now() + 10 * 3600_000).toISOString().slice(0, 10)
 
@@ -42,10 +49,8 @@ export default async function GuestQR({ params }: { params: Promise<{ token: str
       venue={reg.venue_name} night={prettyNight(reg.event_date)} canShare={upcoming && reg.status !== 'cancelled'} />
   ) : null
 
-  // Venues with their own look get the branded pass; others keep this one.
-  const theme = themeFor(reg.venue_slug)
   if (theme) {
-    return <BrandedPass reg={pass} theme={theme} token={token} members={members} site={site} upcoming={upcoming} crew={crewCard} />
+    return <BrandedPass reg={pass} theme={theme} token={token} members={members} site={site} upcoming={upcoming} crew={crewCard} whatsappUrl={whatsappUrl} />
   }
 
   return (

@@ -18,6 +18,7 @@
  * Pure on purpose (no server-only imports), so the tests render every email.
  */
 import { mix, rgba, SISTERS, THEME_FONTS_URL, type VenueTheme } from '@/lib/venue-theme'
+import { FOLLOW_BUTTON, FOLLOW_TEXT, WHATSAPP_GLYPH, WHATSAPP_GREEN, followBarHref, type FollowPlacement } from '@/lib/whatsapp-link'
 
 /** The group line. Trent, 22 Oct 2026: club emails use the group number. */
 export const GROUP_PHONE = '(07) 3213 0000'
@@ -394,6 +395,29 @@ export function dealCard(s: EmailSkin, o: { label: string; title: string; perks:
 </td></tr>`
 }
 
+/**
+ * The slim "Follow on WhatsApp" bar (Trent, 7 Dec 2026). Panel and line come
+ * from the venue's own tones; the green button and white type read on every
+ * club's ground. The button is inline-block after the text with nowrap, so it
+ * sits on the same line where it fits and drops under the text on a phone.
+ * The glyph is inline SVG: some clients (Outlook desktop) drop it, which only
+ * loses the icon. Empty string, so no row at all, without a real channel link.
+ */
+export function whatsappBar(s: EmailSkin, url: string | null | undefined, placement: FollowPlacement, top = 22): string {
+  const href = followBarHref(url, placement)
+  if (!href) return ''
+  const t = tones(s)
+  return `<tr><td class="px" style="padding:${top}px 36px 0">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${t.panel};border:1px solid ${t.line};border-radius:10px;border-collapse:separate">
+<tr><td style="padding:10px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td width="22" valign="middle" style="width:22px;padding:0 8px 0 0"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="display:block"><path fill="${WHATSAPP_GREEN}" d="${WHATSAPP_GLYPH}"/></svg></td>
+<td valign="middle" style="${B(s, 13, s.ink, 'line-height:1.4')}">${FOLLOW_TEXT}&nbsp;<a href="${esc(href)}" style="display:inline-block;margin:2px 0;padding:6px 11px;font-family:${s.body};font-size:12px;line-height:1.2;font-weight:700;color:#ffffff;background:${WHATSAPP_GREEN};border-radius:2px;text-decoration:none;white-space:nowrap;vertical-align:middle">${FOLLOW_BUTTON}</a></td>
+</tr></table>
+</td></tr></table>
+</td></tr>`
+}
+
 /** Numbered steps, for inside a panel. */
 export function steps(s: EmailSkin, items: readonly (readonly [title: string, body: string])[]): string {
   const t = tones(s)
@@ -426,7 +450,7 @@ export function helpLine(s: EmailSkin, html: string, top = 22): string {
 /**
  * The Luna Group sign-off. Club emails list the sister venues with this one in
  * bold; group emails pass `sisters: false`. `extra` is a row of its own under
- * the venue list (the venue's WhatsApp channel).
+ * the venue list (no caller since the WhatsApp pill became whatsappBar).
  */
 export function footer(s: EmailSkin, reason: string, o: { sisters?: boolean; extra?: string | null } = {}): string {
   const t = tones(s)

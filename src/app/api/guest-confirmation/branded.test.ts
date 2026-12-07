@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { brandedFrom, brandedHtml, brandedSubject } from './branded'
-import { THEMES, themeFor, nightParts } from '@/lib/venue-theme'
+import { THEMES, themeFor, nightParts, tones } from '@/lib/venue-theme'
 
 const base = {
   site: 'https://promoter.lunagroup.com.au', token: 'tok123', venueName: 'Pump Nightclub',
@@ -105,5 +105,58 @@ describe('venue-branded confirmation', () => {
     const html = brandedHtml({ ...base, theme: THEMES['pump-nightclub'] })
     expect(html).toContain('Admit 1')
     expect(html).toContain('Everyone needs their own QR')
+  })
+})
+
+describe('WhatsApp follow bar', () => {
+  const CH = 'https://whatsapp.com/channel/0029Vb8jjY7DOQITqywsl63h'
+  const eclipse = { ...base, venueName: 'Eclipse', theme: THEMES['eclipse'] }
+
+  it('sits under the buttons and the friends line, before the booth card, with a tagged link', () => {
+    const html = brandedHtml({ ...eclipse, whatsappUrl: CH })
+    expect(html).toContain(`href="${CH}?utm_source=guestlist_email&amp;utm_medium=whatsapp_bar"`)
+    expect(html).toContain('New nights and artists first.')
+    expect(html).toContain('>Follow on WhatsApp</a>')
+    expect(html.match(/Follow on WhatsApp/g)?.length).toBe(1)
+    const at = (s: string) => { const i = html.indexOf(s); expect(i, s).toBeGreaterThan(-1); return i }
+    const bar = at('New nights and artists first.')
+    expect(at('Add to calendar')).toBeLessThan(bar)
+    expect(at('Bringing friends?')).toBeLessThan(bar)
+    expect(bar).toBeLessThan(at('Book a booth'))
+  })
+  it('comes before the occasion deal card, and after the party night line', () => {
+    const deal = brandedHtml({ ...eclipse, occasion: 'Birthday', whatsappUrl: CH })
+    expect(deal.indexOf('New nights and artists first.')).toBeLessThan(deal.indexOf('Birthday night, sorted'))
+    const party = { eventName: 'Su Casa 10K Party', plusOnes: 1, included: 'DJ from 6pm' }
+    const p = brandedHtml({ ...base, theme: THEMES['su-casa-brisbane'], party, whatsappUrl: CH })
+    expect(p.indexOf('On the night:')).toBeLessThan(p.indexOf('New nights and artists first.'))
+    expect(p.indexOf('New nights and artists first.')).toBeLessThan(p.indexOf('Book a booth'))
+  })
+  it('the old footer pill is gone', () => {
+    const html = brandedHtml({ ...eclipse, whatsappUrl: CH })
+    expect(html).not.toContain('&#9679;')
+    expect(html).not.toMatch(/Follow Eclipse on WhatsApp/)
+    expect(html).not.toContain('border-radius:999px;padding:8px 16px')
+  })
+  it('renders nothing without a real channel link', () => {
+    const none = brandedHtml(eclipse)
+    for (const whatsappUrl of [null, '', '   ', 'https://example.com/channel/x', 'whatsapp.com/channel/x']) {
+      const html = brandedHtml({ ...eclipse, whatsappUrl })
+      expect(html, String(whatsappUrl)).not.toContain('New nights and artists first.')
+      expect(html, String(whatsappUrl)).not.toContain('WhatsApp')
+      expect(html, String(whatsappUrl)).toBe(none)
+    }
+  })
+  it('keeps the link\'s own params', () => {
+    const html = brandedHtml({ ...eclipse, whatsappUrl: `${CH}?lang=en` })
+    expect(html).toContain(`href="${CH}?lang=en&amp;utm_source=guestlist_email&amp;utm_medium=whatsapp_bar"`)
+  })
+  it('uses each venue\'s own panel, line and ink', () => {
+    for (const [slug, t] of Object.entries(THEMES)) {
+      const html = brandedHtml({ ...base, theme: t, whatsappUrl: CH })
+      const { panel, line } = tones(t)
+      expect(html, slug).toContain(`background:${panel};border:1px solid ${line};border-radius:10px`)
+      expect(html, slug).toMatch(new RegExp(`color:${t.ink};line-height:1.4">New nights and artists first.`))
+    }
   })
 })

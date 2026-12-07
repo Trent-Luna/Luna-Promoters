@@ -17,28 +17,11 @@
  * Every "Join the WhatsApp" affordance renders nothing when it is unset.
  */
 
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createServiceClient } from '@/lib/supabase/server'
+import { isWhatsappInvite } from '@/lib/whatsapp-link'
 
-/**
- * Only real WhatsApp links — a channel follow link or a group invite link.
- * Guards against a half-pasted URL going live, which is worse than no link at
- * all: every promoter who taps it hits a dead end and none of them tell us.
- */
-export function isWhatsappInvite(url: string | null | undefined): boolean {
-  if (!url) return false
-  try {
-    const u = new URL(url.trim())
-    if (u.protocol !== 'https:') return false
-    const host = u.hostname.replace(/^www\./, '')
-    // Channel: whatsapp.com/channel/<id>
-    if (host === 'whatsapp.com') return /^\/channel\/[^/]+/.test(u.pathname)
-    // Group: chat.whatsapp.com/<id>
-    if (host === 'chat.whatsapp.com') return u.pathname.length > 1
-    return false
-  } catch {
-    return false
-  }
-}
+// Pure, so it lives in whatsapp-link.ts; re-exported for existing callers.
+export { isWhatsappInvite }
 
 /** Whether the configured link points at a Channel rather than a group. */
 export function isChannelLink(url: string | null | undefined): boolean {
@@ -63,6 +46,27 @@ export async function getWhatsappInvite(): Promise<string | null> {
     return isWhatsappInvite(url) ? url : null
   } catch {
     // A settings read must never take down a promoter's dashboard.
+    return null
+  }
+}
+
+/**
+ * A venue's public WhatsApp channel (venues.whatsapp_channel_url, 0044), for
+ * the pass page's follow bar. Read with the service role, like the pass's
+ * event note, and only this column. Null when unset, malformed or unreadable.
+ */
+export async function venueChannelFor(slug: string | null | undefined): Promise<string | null> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !slug) return null
+  try {
+    const { data } = await createServiceClient()
+      .from('venues')
+      .select('whatsapp_channel_url')
+      .eq('slug', slug)
+      .maybeSingle()
+    const url = data?.whatsapp_channel_url?.trim() ?? null
+    return isWhatsappInvite(url) ? url : null
+  } catch {
+    // The pass must load even if this read fails.
     return null
   }
 }
