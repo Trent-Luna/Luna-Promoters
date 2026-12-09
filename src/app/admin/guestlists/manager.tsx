@@ -101,6 +101,14 @@ export function GuestlistManager({ venues, initialVenue, initialDate, canToggle,
   const nightClosed = !!date && !tradesOn(date, tradingDays, [], venueId)
   const nextOpen = nightClosed ? nextTradingNight(date, tradingDays, [], venueId) : null
   const editNightClosed = !!ef.date && !tradesOn(ef.date, tradingDays, [], venueId)
+  // A weekday with no guest list though the venue trades (migration 0063,
+  // After Dark on Fridays). Known only from the server's answer — the venues
+  // select does not ask for the column, so this screen keeps loading before
+  // 0063 is applied. Once refused, the same "anyway" tick appears.
+  const [addNoList, setAddNoList] = useState<string | null>(null)
+  const [editNoList, setEditNoList] = useState<string | null>(null)
+  useEffect(() => { setAddNoList(null) }, [venueId, date])
+  useEffect(() => { setEditNoList(null) }, [ef.date])
 
   const load = useCallback(async () => {
     if (!venueId || !date) { setRows([]); return }
@@ -172,6 +180,12 @@ export function GuestlistManager({ venues, initialVenue, initialDate, canToggle,
         setMsg({ ok: false, text: '' })
         return
       }
+      if (data?.error === 'guestlist_closed' && data?.reason === 'closed_weekday') {
+        const said = data.message || 'There’s no guest list on this night.'
+        setAddNoList(said)
+        setMsg({ ok: false, text: `${said} Tick “add anyway” if this guest should still go on.` })
+        return
+      }
       const m: Record<string, string> = {
         duplicate: 'That guest is already on this list.',
         not_trading: `${venue?.name ?? 'This venue'} isn’t open on ${prettyNight(date)}. Tick “open anyway” if you are trading.`,
@@ -181,7 +195,7 @@ export function GuestlistManager({ venues, initialVenue, initialDate, canToggle,
       setMsg({ ok: false, text: m[data?.error] || 'Could not add guest.' })
       return
     }
-    const added = `${f.first} ${f.last} is on the list${nightClosed ? ` for ${prettyNight(date)} (closed night, opened by you)` : ''}.`
+    const added = `${f.first} ${f.last} is on the list${nightClosed ? ` for ${prettyNight(date)} (closed night, opened by you)` : addNoList ? ` for ${prettyNight(date)} (no guest list that night, added by you)` : ''}.`
     setMsg({ ok: true, text: `${added} Sending their QR…` })
     setJustAdded(data.registration_id ?? null)
     setF({ first: '', last: '', mobile: '', email: '', dob: '', instagram: '', plus: '0', notes: '', occasion: '' })
@@ -247,6 +261,14 @@ export function GuestlistManager({ venues, initialVenue, initialDate, canToggle,
     })
     setEditSaving(false)
     if (error || !data?.ok) {
+      if (data?.error === 'guestlist_closed' && data?.reason === 'closed_weekday') {
+        const said = data.message || 'There’s no guest list on that night.'
+        setEditNoList(said)
+        setEditErr(`${said}`
+          + (data.suggested ? ` The next guest list night is ${prettyNight(data.suggested)}.` : '')
+          + ' Tick “add anyway” to move them regardless.')
+        return
+      }
       if (data?.error === 'not_trading') {
         setEditErr(`${venue?.name ?? 'This venue'} isn’t open on ${prettyNight(ef.date)}`
           + (data.suggested ? ` — the next open night is ${prettyNight(data.suggested)}.` : '.')
@@ -367,11 +389,13 @@ export function GuestlistManager({ venues, initialVenue, initialDate, canToggle,
           {/* The override exists because venues DO open on odd nights — Melbourne
               Cup, New Year's Eve, a private hire. It is a deliberate tick, not a
               default, and the database logs the add as overridden. */}
-          {nightClosed && (
+          {(nightClosed || addNoList) && (
             <label className="flex items-start gap-2 text-[12px] cursor-pointer text-amber-400">
               <input type="checkbox" className="mt-0.5 accent-luna-gold w-4 h-4" checked={addOverride}
                 onChange={e => setAddOverride(e.target.checked)} />
-              <span>{venue?.name ?? 'This venue'} is closed on {prettyNight(date)} — open anyway</span>
+              <span>{nightClosed
+                ? <>{venue?.name ?? 'This venue'} is closed on {prettyNight(date)} — open anyway</>
+                : <>No guest list on {prettyNight(date)} — add anyway</>}</span>
             </label>
           )}
           {msg && msg.text && (
@@ -396,7 +420,7 @@ export function GuestlistManager({ venues, initialVenue, initialDate, canToggle,
               </button>
             </div>
           )}
-          <button className="btn-gold w-full" disabled={saving || !venueId || !date || (nightClosed && !addOverride)}>
+          <button className="btn-gold w-full" disabled={saving || !venueId || !date || ((nightClosed || !!addNoList) && !addOverride)}>
             {saving ? 'Adding…' : msg?.ok && justAdded ? '✓ Added' : 'Add to guestlist'}
           </button>
           <p className="text-[11px] text-luna-muted text-center">Credited to you. Their QR is emailed to them as soon as they're added.</p>
@@ -461,11 +485,13 @@ export function GuestlistManager({ venues, initialVenue, initialDate, canToggle,
                               <label className="label">Date <span className="font-normal text-luna-muted">— change it to move this guest to another night</span></label>
                               <input className="input !py-2" type="date" min={today} max={maxDate}
                                 value={ef.date} onChange={e => setE('date', e.target.value)} />
-                              {editNightClosed && (
+                              {(editNightClosed || editNoList) && (
                                 <label className="flex items-start gap-2 text-[12px] cursor-pointer text-amber-400 mt-1.5">
                                   <input type="checkbox" className="mt-0.5 accent-luna-gold w-4 h-4" checked={editOverride}
                                     onChange={e => setEditOverride(e.target.checked)} />
-                                  <span>Closed on {prettyNight(ef.date)} — open anyway</span>
+                                  <span>{editNightClosed
+                                    ? <>Closed on {prettyNight(ef.date)} — open anyway</>
+                                    : <>No guest list on {prettyNight(ef.date)} — add anyway</>}</span>
                                 </label>
                               )}
                               {editNightClosed && !editOverride && nextTradingNight(ef.date, tradingDays, [], venueId) && (

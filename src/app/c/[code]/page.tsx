@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { OCCASIONS, GROUP_PIXEL } from '@/lib/occasion'
 import { crewTitle, isCrewCode, occasionKeyFor, crewProgress } from '@/lib/crew'
-import { prettyNight } from '@/lib/trading'
+import { prettyNight, guestlistClosedOn, guestlistClosedMessage, guestlistVenueLabel } from '@/lib/trading'
 import { cutoffLabel } from '@/lib/guestlist-cutoff'
 import { CrewJoinForm } from './join-form'
 
@@ -20,6 +20,8 @@ export const dynamic = 'force-dynamic'
 type Crew = {
   host_first: string; honoree_name: string | null; occasion: string | null; crew_size: number | null
   venue_id: string; venue_name: string; venue_slug: string; guestlist_until: string | null
+  /** Migration 0063; absent until it is applied. */
+  guestlist_closed_days?: number[] | null
   event_date: string; start_time: string | null; joined: number
   state: 'open' | 'past' | 'closed' | 'cancelled' | 'full'
 }
@@ -53,6 +55,11 @@ export default async function CrewPage({ params }: { params: Promise<{ code: str
   const night = prettyNight(c.event_date)
   const until = cutoffLabel(c.guestlist_until)
   const p = crewProgress(c.joined, c.crew_size)
+  // No guest list on this weekday (0063): say so instead of the form. join_crew
+  // refuses it too; this just saves the friend typing their details first.
+  const noList = guestlistClosedOn(c.event_date, c.guestlist_closed_days)
+    ? guestlistClosedMessage(guestlistVenueLabel(c.venue_name, c.venue_slug), c.guestlist_closed_days)
+    : null
   const vars = { '--acc': o.accent, '--accInk': o.accentInk } as CSSProperties
   const head = "'Anton', Impact, 'Arial Narrow', sans-serif"
   const serif = "'Playfair Display', Georgia, serif"
@@ -112,7 +119,9 @@ export default async function CrewPage({ params }: { params: Promise<{ code: str
         </div>
 
         <section className="card mt-4 !rounded-[22px] px-[18px] pb-[22px] pt-5">
-          {c.state === 'open' ? (
+          {c.state === 'open' && noList ? (
+            <p className="py-6 text-center text-[#E1DEEE]">{noList}</p>
+          ) : c.state === 'open' ? (
             <>
               <h2 className="text-[26px] uppercase leading-tight text-white" style={{ fontFamily: head, fontWeight: 400 }}>Get on the list</h2>
               <p className="mb-4 mt-1.5 text-[13px] text-[#A5A0BD]">Takes 30 seconds · you get your own QR for the door</p>
