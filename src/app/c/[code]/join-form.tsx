@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { venueToday } from '@/lib/trading'
+import { venueToday, guestlistClosedMessage, guestlistVenueLabel } from '@/lib/trading'
 import { loadPixel, trackLead, pixelForVenue } from '@/lib/meta-pixel'
 import { INVALID_GUEST_EMAIL, isValidGuestEmail } from '@/lib/guest-email'
 import { EmailSuggestion } from '@/components/EmailSuggestion'
@@ -41,6 +41,13 @@ export function CrewJoinForm({ code, venueName, extraPixels, cta }: {
       })
       if (error) throw error
       if (!data?.ok) {
+        // No guest list on this weekday (0063), in the venue's short name.
+        if (data?.error === 'guestlist_closed' && data?.reason === 'closed_weekday') {
+          setErr(data.closed_days?.length
+            ? guestlistClosedMessage(guestlistVenueLabel(venueName), data.closed_days)
+            : (data.message || 'There’s no guest list on this night.'))
+          return
+        }
         const m: Record<string, string> = {
           duplicate: 'You’re already on the list for this night.',
           bad_input: 'A first name and a mobile number, please.',

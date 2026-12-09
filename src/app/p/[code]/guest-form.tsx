@@ -3,8 +3,10 @@ import { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import {
-  tradesOn, tradingNightsBetween, nextTradingNight, birthdayWindow,
+  tradesOn, birthdayWindow,
   shortNight, prettyNight, venueToday, addDays, tradingDaysLabel,
+  guestlistClosedOn, guestlistClosedMessage, guestlistClosedDaysLabel, guestlistVenueLabel,
+  guestlistNightsBetween, nextGuestlistNight,
   type Blackout,
 } from '@/lib/trading'
 import { nightCutoffLabel, nightListClosed } from '@/lib/guestlist-cutoff'
@@ -15,7 +17,11 @@ import { CREW_MIN, CREW_MAX, clampCrew } from '@/lib/crew'
 import { INVALID_GUEST_EMAIL, isValidGuestEmail } from '@/lib/guest-email'
 import { EmailSuggestion } from '@/components/EmailSuggestion'
 
-interface Venue { id: string; name: string; trading_days?: number[] | null; guestlist_until?: string | null }
+interface Venue {
+  id: string; name: string; trading_days?: number[] | null; guestlist_until?: string | null
+  /** Weekdays with no guest list though the venue trades (migration 0063). */
+  guestlist_closed_days?: number[] | null
+}
 
 const NO_NOTICES: EventNotice[] = []
 
@@ -155,6 +161,8 @@ export function GuestRegistrationForm({
 
   const venue = useMemo(() => venues.find(v => v.id === venueId) ?? null, [venues, venueId])
   const tradingDays = venue?.trading_days ?? null
+  const closedDays = venue?.guestlist_closed_days ?? null
+  const venueLabel = guestlistVenueLabel(venue?.name)
   // Meta Pixel for a venue in meta-pixel.ts. PageView once that venue is the
   // one on the form; Lead on sign-up, eventID = the pass token. Occasion
   // pages also pass Su Casa and the group dataset via extraPixels, because
@@ -183,28 +191,38 @@ export function GuestRegistrationForm({
 
   const nights = useMemo(() => {
     if (!venueId) return []
-    return tradingNightsBetween(window.from, window.to, tradingDays, blackouts, venueId)
+    return guestlistNightsBetween(window.from, window.to, tradingDays, closedDays, blackouts, venueId)
       .filter(n => !nightListClosed(n, venueUntil, eventNotices.find(e => e.venueId === venueId && e.date === n)?.cutoffAt))
-  }, [venueId, window.from, window.to, tradingDays, blackouts, venueUntil, eventNotices])
+  }, [venueId, window.from, window.to, tradingDays, closedDays, blackouts, venueUntil, eventNotices])
 
   // A chosen date that the venue is shut on. Only reachable through the escape
   // hatch or a hand-edited link, and said plainly rather than failing on submit.
   const chosenIsClosed = !!date && !!venueId && !tradesOn(date, tradingDays, blackouts, venueId)
   const closedAlternative = chosenIsClosed
-    ? nextTradingNight(date, tradingDays, blackouts, venueId)
+    ? nextGuestlistNight(date, tradingDays, closedDays, blackouts, venueId)
+    : null
+
+  // A night the venue trades but runs no guest list on (venues.
+  // guestlist_closed_days, migration 0063: After Dark on Fridays). Reachable
+  // through a locked link or the free date input; the list never offers it.
+  const chosenNoList = !!date && !!venueId && !chosenIsClosed && guestlistClosedOn(date, closedDays)
+  const noListMessage = guestlistClosedMessage(venueLabel, closedDays)
+  const noListAlternative = chosenNoList
+    ? nextGuestlistNight(date, tradingDays, closedDays, blackouts, venueId)
     : null
 
   // A night that trades but whose guest list has already closed — tonight,
   // after the cut-off, reached through a locked link or the free date input.
-  const chosenIsShut = !!date && !chosenIsClosed && nightListClosed(date, venueUntil, selectedNotice?.cutoffAt)
+  const chosenIsShut = !!date && !chosenIsClosed && !chosenNoList && nightListClosed(date, venueUntil, selectedNotice?.cutoffAt)
   const shutAlternative = chosenIsShut
-    ? nextTradingNight(addDays(date, 1), tradingDays, blackouts, venueId)
+    ? nextGuestlistNight(addDays(date, 1), tradingDays, closedDays, blackouts, venueId)
     : null
 
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setErr(''); setSuggested(null)
     if (!venueId) { setErr('Please choose a venue.'); return }
     if (!date) { setErr('Please choose a date.'); return }
+    if (chosenNoList) { setErr(noListMessage); return }
     if (!isValidGuestEmail(f.email)) { setErr(INVALID_GUEST_EMAIL); return }
     setLoading(true)
     try {
@@ -229,6 +247,19 @@ export function GuestRegistrationForm({
           // to go, and a tap that goes there.
           setSuggested(data.suggested ?? null)
           setErr(`${venue?.name ?? 'This venue'} isn’t open on ${prettyNight(date)}.`)
+          return
+        }
+        if (data?.error === 'guestlist_closed' && data?.reason === 'closed_weekday') {
+          // No guest list on this weekday (0063). Said with the venue's short
+          // name when we know the days; otherwise the server's own sentence.
+          const days: number[] | null = data.closed_days?.length ? data.closed_days : closedDays
+          setSuggested(data.suggested ?? null)
+          setErr(days?.length ? guestlistClosedMessage(venueLabel, days) : (data.message || noListMessage))
+          return
+        }
+        if (data?.error === 'guestlist_closed' && data?.reason === 'list_closed') {
+          setSuggested(data.suggested ?? null)
+          setErr(`The guest list for ${venue?.name ?? 'this venue'} on ${prettyNight(date)} is closed.`)
           return
         }
         if (data?.error === 'guestlist_closed') {
@@ -348,6 +379,7 @@ export function GuestRegistrationForm({
           {isBirthday
             ? `Birthday nights: ${venue?.name ?? 'this venue'} is open ${tradingDaysLabel(tradingDays)} — pick any night in the fortnight from ${prettyNight(window.from)}.`
             : `${venue?.name ?? 'This venue'} is open ${tradingDaysLabel(tradingDays)}.`}
+          {closedDays?.length ? ` No guest list on ${guestlistClosedDaysLabel(closedDays)}.` : ''}
           {nights.length === 0 && ' Nothing is open in that window — try “Another date”.'}
         </p>
       )}
@@ -390,6 +422,21 @@ export function GuestRegistrationForm({
               <button type="button" className="underline font-semibold"
                 onClick={() => { setDate(closedAlternative); setFreeDate(false) }}>
                 Use {prettyNight(closedAlternative)} instead
+              </button>
+            </>
+          )}
+        </p>
+      )}
+
+      {chosenNoList && (
+        <p className="text-sm text-amber-400" role="alert">
+          {noListMessage}
+          {noListAlternative && (
+            <>
+              {' '}
+              <button type="button" className="underline font-semibold"
+                onClick={() => { setDate(noListAlternative); setFreeDate(false) }}>
+                Use {prettyNight(noListAlternative)} instead
               </button>
             </>
           )}
@@ -524,7 +571,7 @@ export function GuestRegistrationForm({
         </p>
       )}
 
-      <button className="btn-gold w-full btn-lg" disabled={loading || chosenIsClosed || chosenIsShut}>
+      <button className="btn-gold w-full btn-lg" disabled={loading || chosenIsClosed || chosenIsShut || chosenNoList}>
         {loading ? 'Registering…' : ctaLabel ? ctaLabel : maxPlus > 0 ? 'Get my pass' : 'Get my QR code'}
       </button>
       {party && (
