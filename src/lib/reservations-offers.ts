@@ -168,3 +168,59 @@ export async function mintBoothOffer(input: MintOfferInput): Promise<MintedOffer
     amountCents: typeof data.amountCents === 'number' ? data.amountCents : input.amountCents,
   }
 }
+
+/** A booth booking made with a promoter's code, as Reservations reports it. */
+export interface PromoterBooth {
+  reference: string
+  code: string
+  venueName: string
+  eventDate: string
+  boothName: string | null
+  guestName: string
+  guestCount: number | null
+  prepaidCents: number
+  arrivedAt: string | null
+  cancelled: boolean
+}
+
+/**
+ * Booth bookings that carry one of these promoter codes, for nights from..to.
+ *   GET /api/booth-offers/promoter-bookings?from=YYYY-MM-DD&to=YYYY-MM-DD[&codes=A,B]
+ *        → { bookings: [{ reference, code, venueName, eventDate, boothName, guestName,
+ *                         guestCount, prepaidCents, arrivedAt, cancelled }] }
+ * Guest names arrive already shortened ("Jess M."). Junk rows are dropped.
+ * Throws ReservationsError like the calls above; the caller shows "can't read
+ * booths just now" rather than "no booths".
+ */
+export async function listPromoterBooths(codes: string[] | null, from: string, to: string): Promise<PromoterBooth[]> {
+  // null asks for every booking that carries a promoter code (the admin's week).
+  const clean = codes === null ? [''] : [...new Set(codes.map(c => c.trim().toUpperCase()).filter(c => /^[A-Z0-9_-]{2,40}$/.test(c)))]
+  if (clean.length === 0) return []
+  const out: PromoterBooth[] = []
+  // Codes travel in the address: a hundred at a time keeps it short.
+  for (let i = 0; i < clean.length; i += 100) {
+    const q = new URLSearchParams({ from, to })
+    if (codes !== null) q.set('codes', clean.slice(i, i + 100).join(','))
+    const data = await call<{ bookings?: unknown }>(`/api/booth-offers/promoter-bookings?${q}`, { method: 'GET' })
+    const rows = Array.isArray(data?.bookings) ? data.bookings : null
+    if (!rows) throw new ReservationsError('Reservations sent an unexpected booth list.', 502)
+    for (const b of rows as Record<string, unknown>[]) {
+      if (!b || typeof b !== 'object' || typeof b.reference !== 'string' || typeof b.code !== 'string') continue
+      if (typeof b.eventDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(b.eventDate)) continue
+      const cents = num(b.prepaidCents)
+      out.push({
+        reference: b.reference,
+        code: b.code.toUpperCase(),
+        venueName: typeof b.venueName === 'string' ? b.venueName : '',
+        eventDate: b.eventDate,
+        boothName: typeof b.boothName === 'string' && b.boothName.trim() ? b.boothName : null,
+        guestName: typeof b.guestName === 'string' && b.guestName.trim() ? b.guestName : 'Guest',
+        guestCount: num(b.guestCount),
+        prepaidCents: cents !== null && cents > 0 ? Math.round(cents) : 0,
+        arrivedAt: typeof b.arrivedAt === 'string' ? b.arrivedAt : null,
+        cancelled: b.cancelled === true,
+      })
+    }
+  }
+  return out
+}
