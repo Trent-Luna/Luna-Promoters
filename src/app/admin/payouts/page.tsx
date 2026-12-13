@@ -6,7 +6,7 @@ import { AppShell } from '@/components/AppShell'
 import { ADMIN_NAV } from '@/components/AdminNav'
 import { Banner, BannerText, CellStack, EmptyRow, Stat, Td, Th, TierBadge } from '@/components/ui'
 import { buildAdminWeek, type AdminLine } from '@/lib/pay/admin'
-import { loadSettings } from '@/lib/pay/data'
+import { loadPayDetails, loadSettings } from '@/lib/pay/data'
 import { HELD_WORD, addDays, clockLabel, money, nightLabel, payDay, pointsLabel, weekStartOf } from '@/lib/pay/logic'
 import { vipLinked } from '@/lib/pay/vip'
 import { approveWeek, markCashPaid, saveRates, sendAllPoints, setLive, settle } from './actions'
@@ -38,6 +38,7 @@ export default async function Payouts({ searchParams }: { searchParams?: { week?
   let failed = false
   try { w = await buildAdminWeek(db, cur, searchParams?.week) } catch { failed = true }
   const linked = vipLinked()
+  const bankDetails = (await loadPayDetails(db)).rows
   const note = typeof searchParams?.note === 'string' ? searchParams.note.slice(0, 300) : ''
 
   if (!w) {
@@ -144,11 +145,14 @@ export default async function Payouts({ searchParams }: { searchParams?: { week?
               const rolls = r ? r.status === 'rolled' || r.status === 'carried' : l.payout.rolls
               const pts = r ? r.vip_points : l.points
               const total = (r ? r.total_cents : l.week.totalCents) + l.carriedCents
+              const bank = bankDetails.get(l.promoter.id)
+              const bankWord = bank ? `Bank ending ${bank.account_tail} · ${bank.abn_status === 'has' ? 'ABN on file' : 'no ABN'}` : as === 'cash' ? 'No bank details yet' : null
               return (
                 <tr key={l.promoter.id} className="border-t border-white/[0.06]">
                   <Td lead>
                     <CellStack primary={<span className="inline-flex items-center gap-2">{l.promoter.name} <TierBadge tier={l.tier} /></span>}
                       secondary={`${l.promoter.code}${l.promoter.category && l.promoter.category !== 'promoter' ? ` · ${l.promoter.category}` : ''}`} />
+                    {bankWord && <div className={`text-xs ${bank ? 'text-luna-muted' : 'text-amber-300'}`}>{bankWord}</div>}
                   </Td>
                   <Td label="In" className="text-right tabular-nums">{r ? r.heads : l.week.heads}</Td>
                   <Td label="Heads" className="text-right tabular-nums">{money(r ? r.heads_cents : l.week.headsCents)}</Td>

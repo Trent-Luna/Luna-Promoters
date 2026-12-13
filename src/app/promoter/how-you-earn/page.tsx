@@ -59,7 +59,7 @@ export default async function HowYouEarn({ searchParams }: { searchParams?: { as
           {s.creditAsVipPoints
             ? `Points are worth ${s.creditBonusPct}% more than the cash and land in your Luna VIP app, under the same email you use here. Spend them like any Luna points.`
             : `Credit is worth ${s.creditBonusPct}% more than the cash, for booths and entry.`}
-          {s.minCashCents > 0 ? ` Cash under ${money(s.minCashCents)} rolls into the next week.` : ''} Luna will ask for your bank details the first time you&apos;re paid cash.
+          {s.minCashCents > 0 ? ` Cash under ${money(s.minCashCents)} rolls into the next week.` : ''} For cash, add your bank details and ABN under Earnings.
         </p>
       </Card>
 

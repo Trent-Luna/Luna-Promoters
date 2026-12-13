@@ -48,9 +48,29 @@ promoter's cash-or-credit choice, and the weeks an admin has approved
   email must be confirmed in the VIP app, and each week's credit has its own
   key so it can only ever be added once.
 
+## Bank details and ABN
+
+A promoter enters the name on their account, BSB, account number and ABN (or
+ticks that they have none) on Earnings > Getting paid
+(`src/app/promoter/pay-details`, migration `0064_promoter_pay_details.sql`).
+
+- The BSB and account number are sealed before they are stored
+  (`src/lib/pay/bank.ts`, AES-256-GCM, key `PROMOTER_BANK_KEY`). The database
+  holds the sealed text and the last three digits. With no key set, nothing
+  can be saved.
+- A promoter only ever sees "ending 123"; to change anything they enter it
+  all again. Admin > Payouts shows the same tail and whether an ABN is on
+  file. The seal is opened in one place: the admin's Export CSV for the bank
+  run.
+- The ABN is checked for a mistyped digit only. It is not looked up: whether
+  it is active, and whose it is, is for whoever pays.
+- `PROMOTER_BANK_KEY` is set once and kept. Changing it makes saved details
+  unreadable and promoters would need to enter them again.
+
 ## Switching it on
 
-1. Apply migration `0063_promoter_pay.sql`. Until then the app behaves exactly
+1. Apply migrations `0063_promoter_pay.sql` and `0064_promoter_pay_details.sql`,
+   and set `PROMOTER_BANK_KEY` in Vercel. Until then the app behaves exactly
    as before and Admin > Payouts shows what a week would come to.
 2. Reservations: merge its side (booth list by promoter code, `?promo=` links).
 3. Luna VIP link (optional, for credit as points): set `LUNA_VIP_API_URL` and
@@ -70,6 +90,7 @@ until they join; press Send points again then.
 
 ## Not built yet
 
-- Bank details are not collected in the app.
+- No bank file (ABA) yet: the bank run is the CSV export. Opened in Excel, an
+  account number that starts with 0 can lose it; import the column as text.
 - No email or text goes to promoters or guests from any of this.
 - Tax (ABN, GST, super on promoter payments) is a question for the accountant.

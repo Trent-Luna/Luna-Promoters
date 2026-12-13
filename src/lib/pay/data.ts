@@ -13,6 +13,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { listPromoterBooths } from '@/lib/reservations-offers'
+import type { PayDetailsRow } from './bank'
 import {
   DEFAULT_SETTINGS, addDays, ladder, rowFromSettings, samePerson, settingsFromRow, shortName, weekStartOf,
   type BoothRow, type FeedRow, type PayAs, type PaySettings, type PromoterInfo, type TierDef, type TierName,
@@ -260,4 +261,23 @@ export async function loadCarried(db: Db, beforeWeek: string, promoterId?: strin
     for (const r of (data ?? []) as any[]) out.set(r.promoter_id, (out.get(r.promoter_id) ?? 0) + r.total_cents + r.carried_in_cents)
   } catch { /* nothing carried */ }
   return out
+}
+
+// ── Bank details and ABN ────────────────────────────────────────────────────
+
+/**
+ * Promoters' pay details, by promoter. `ready` is false until migration 0064
+ * is applied. Rows hold the sealed bank text: only src/lib/pay/bank.ts and the
+ * admin's bank run open it.
+ */
+export async function loadPayDetails(db: Db, promoterId?: string): Promise<{ ready: boolean; rows: Map<string, PayDetailsRow> }> {
+  try {
+    let q = db.from('promoter_pay_details').select('promoter_id, account_name, bank_sealed, account_tail, abn, abn_status, updated_at')
+    if (promoterId) q = q.eq('promoter_id', promoterId)
+    const { data, error } = await q.limit(5000)
+    if (error) return { ready: false, rows: new Map() }
+    return { ready: true, rows: new Map(((data ?? []) as PayDetailsRow[]).map(r => [r.promoter_id, r])) }
+  } catch {
+    return { ready: false, rows: new Map() }
+  }
 }

@@ -4,7 +4,7 @@ import {
   type PayAs, type PaySettings, type WeekResult,
 } from '@/lib/pay/logic'
 import { vipMember, type VipMember } from '@/lib/pay/vip'
-import type { PayoutRow } from '@/lib/pay/data'
+import { loadPayDetails, type PayoutRow } from '@/lib/pay/data'
 import { loadView } from '../load'
 import { Card, KV, PromoterShell } from '../shell'
 import { choosePayAs } from './actions'
@@ -52,6 +52,7 @@ export default async function Earnings({ searchParams }: { searchParams?: { as?:
   const points = s.creditAsVipPoints ? creditPoints(credit, s) : null
   const cash = payoutFor(w.totalCents, view.carriedCents, 'cash', s)
   const member = s.creditAsVipPoints && !v.preview ? await vipMember(view.promoter.email) : 'off'
+  const bank = (await loadPayDetails(v.db, view.promoter.id)).rows.get(view.promoter.id)
   const lastStart = addDays(view.weekStart, -7)
   const lastPaid = view.payouts.find(p => p.week_start === lastStart)
   const lw = view.lastWeek
@@ -104,6 +105,12 @@ export default async function Earnings({ searchParams }: { searchParams?: { as?:
               <Option value="credit" title={creditWord} big={points !== null ? `${pointsLabel(points)} pts` : money(credit)}
                 sub={points !== null ? `Worth ${money(credit)} at the bar, booths and entry: ${s.creditBonusPct}% more than cash` : `${s.creditBonusPct}% more than cash, for booths and entry`} />
             </form>
+            <p className="m-0 mt-3 text-[14px] leading-[20px]">
+              {bank
+                ? <>Cash goes to your account ending {bank.account_tail}{bank.abn_status === 'none' ? ' (no ABN given)' : ''}. </>
+                : <span className={view.choice === 'cash' ? 'sc-coral' : 'sc-muted'}>No bank details yet, so cash can&apos;t be paid. </span>}
+              <Link className="sc-link" href={`/promoter/pay-details${v.q}`}>{bank ? 'Change' : 'Add your bank details and ABN'}</Link>
+            </p>
             {VIP_NOTE[member] && <p className="sc-muted m-0 mt-3 text-[13px] leading-[18px]">{VIP_NOTE[member]}</p>}
             <p className="sc-muted m-0 mt-2 text-[13px] leading-[18px]">
               You can change this any time until the week is approved on Monday. <Link className="sc-link" href={`/promoter/how-you-earn${v.q}`}>How you earn</Link>
