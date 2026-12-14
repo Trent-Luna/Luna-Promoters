@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { AppShell } from '@/components/AppShell'
 import { ReceptionConsole } from './console'
+import { pushConfigured } from '@/lib/push/send'
 import { navForRoles } from '@/components/nav'
 
 export const dynamic = 'force-dynamic'
@@ -20,7 +21,7 @@ export default async function ReceptionPage() {
   const nav = navForRoles(s.roles)
   return (
     <AppShell nav={nav} current="/reception">
-      <ReceptionConsole venues={venues ?? []} hasTabBar={nav.length > 1} />
+      <ReceptionConsole venues={venues ?? []} hasTabBar={nav.length > 1} tellPromoters={pushConfigured()} />
     </AppShell>
   )
 }

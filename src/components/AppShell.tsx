@@ -5,7 +5,8 @@ import { SignOut } from './SignOut'
 import { Icon } from './icons'
 import { SearchBox } from './SearchBox'
 import { ADMIN_NAV, ADMIN_GROUPS, fullSize, groupsFor, groupLabelFor, sectionFor, tabsFor, type NavGroup, type NavItem } from './AdminNav'
-import { VENUE_NAV, roleLabel } from './nav'
+import { PROMOTER_NAV, VENUE_NAV, roleLabel } from './nav'
+import { NativeApp, PhoneSettingsLink } from './native/NativeApp'
 import { getSession } from '@/lib/auth'
 import { displayFont } from '@/app/display-font'
 
@@ -182,6 +183,7 @@ async function SidebarShell({
           <div className="ml-auto flex items-center gap-2">
             {isAdmin && <div className="hidden md:block"><SearchBox /></div>}
             <div className="lg:hidden"><AtlasLink /></div>
+            <PhoneSettingsLink className="lg:hidden text-sm text-luna-muted hover:text-luna-gold px-2 py-1" />
             <div className="lg:hidden"><SignOut /></div>
           </div>
         </header>
@@ -249,7 +251,9 @@ function PublicShell({
             </nav>
           )}
           <div className="ml-auto flex items-center gap-2">
-            {right}<SignOut />
+            {right}
+            <PhoneSettingsLink className="text-sm text-luna-muted hover:text-luna-gold px-2 py-1" />
+            <SignOut />
           </div>
         </div>
       </header>
@@ -284,14 +288,22 @@ export function AppShell({
   if (nav === ADMIN_NAV || nav === VENUE_NAV) {
     const groups = nav === ADMIN_NAV ? ADMIN_GROUPS : groupsFor(nav)
     return (
-      <SidebarShell nav={nav} groups={groups} current={current} title={title} subtitle={subtitle} eyebrow={eyebrow} right={right}>
-        {children}
-      </SidebarShell>
+      <>
+        {/* Inside the iPhone app only; nothing in a browser. */}
+        <NativeApp />
+        <SidebarShell nav={nav} groups={groups} current={current} title={title} subtitle={subtitle} eyebrow={eyebrow} right={right}>
+          {children}
+        </SidebarShell>
+      </>
     )
   }
   return (
-    <PublicShell nav={nav} current={current} title={title} subtitle={subtitle} right={right}>
-      {children}
-    </PublicShell>
+    <>
+      {/* Inside the iPhone app only; a promoter's own screens are also offered notifications. */}
+      <NativeApp push={nav === PROMOTER_NAV} />
+      <PublicShell nav={nav} current={current} title={title} subtitle={subtitle} right={right}>
+        {children}
+      </PublicShell>
+    </>
   )
 }

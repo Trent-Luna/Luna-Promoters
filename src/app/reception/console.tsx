@@ -41,11 +41,34 @@ function localToday() {
 }
 
 /**
+ * Tell the promoter's phone that their guest is in (the Luna Promoters app).
+ * Fired after a check-in has already succeeded and never waited on: whatever
+ * happens to it, the door carries on. The server decides whether anybody is
+ * told (src/lib/push/door.ts). Check-ins saved offline and synced later are
+ * not announced; by then they are not news.
+ */
+function tellPromoter(registrationId: unknown) {
+  if (typeof registrationId !== 'string' || !registrationId) return
+  try {
+    void fetch('/api/push/checked-in', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ registrationId }),
+      keepalive: true,
+    }).catch(() => {})
+  } catch { /* the door never stops for a notification */ }
+}
+
+/**
  * The door. Search or scan, one tap to check in, and it keeps working when the
  * basement has no signal: tonight's list is cached on the device, check-ins made
  * offline are queued and sent the moment a connection comes back.
  */
-export function ReceptionConsole({ venues, hasTabBar = false }: { venues: Venue[]; hasTabBar?: boolean }) {
+export function ReceptionConsole({ venues, hasTabBar = false, tellPromoters = false }: {
+  venues: Venue[]; hasTabBar?: boolean
+  /** Notifications are set up (Apple keys in Vercel). Until then the door sends nothing extra. */
+  tellPromoters?: boolean
+}) {
   const supabase = useMemo(() => createClient(), [])
   const router = useRouter()
   const [venueId, setVenueId] = useState(venues[0]?.id ?? '')
@@ -255,6 +278,7 @@ export function ReceptionConsole({ venues, hasTabBar = false }: { venues: Venue[
       return
     }
     flash(noEntry ? 'warn' : 'ok', noEntry ? `No entry: ${r.first_name} ${r.last_name}` : `Checked in: ${r.first_name} ${r.last_name} ✓`)
+    if (!noEntry && tellPromoters) tellPromoter(r.id)
     load()
   }
 
@@ -300,6 +324,7 @@ export function ReceptionConsole({ venues, hasTabBar = false }: { venues: Venue[
       else setScanResult({ kind: 'err', title: 'CHECK-IN FAILED' })
       load(); return
     }
+    if (tellPromoters) tellPromoter(data.registration_id)
     const party = Number(data.party) || 1
     setScanResult(party > 1
       ? { kind: 'ok', title: `ADMIT ${party}`, sub: `${data.guest_name || ''} +${party - 1}`,
@@ -307,7 +332,7 @@ export function ReceptionConsole({ venues, hasTabBar = false }: { venues: Venue[
       : { kind: 'ok', title: 'CHECKED IN', sub: data.guest_name || '' })
     load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, date, supabase, load, listClosed, untilLabel])
+  }, [rows, date, supabase, load, listClosed, untilLabel, tellPromoters])
 
   // An Off Campus season pass counts an arrival for the student's club. The
   // database decides everything (staff, venue, door window, once a night);

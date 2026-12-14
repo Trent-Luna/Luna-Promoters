@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!--
+	  WITHOUT THIS THE APP NEVER RECEIVES A NOTIFICATION.
+
+	  Capacitor's iOS template ships no entitlements file and wires none into
+	  the Xcode target, and the push-notifications plugin does not add one. A
+	  build without aps-environment installs, runs, looks healthy, and never
+	  gets a device token (found on Luna DJ, 14 Sep 2026).
+
+	  production, not development: Codemagic signs with an App Store
+	  distribution profile and TestFlight builds talk to Apple's production
+	  push network. That matches src/lib/push/apns.ts, which uses
+	  api.push.apple.com unless APNS_SANDBOX is set.
+
+	  Needs the Push Notifications capability ticked on the
+	  au.com.lunagroup.promoters App ID.
+	-->
+	<key>aps-environment</key>
+	<string>production</string>
+</dict>
+</plist>
