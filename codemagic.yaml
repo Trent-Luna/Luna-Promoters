@@ -1,13 +1,10 @@
 # Building Luna Promoters for iPhone, without a Mac.
 #
-# NOTHING HERE RUNS until three things exist, all of which need Trent signed
-# in (see docs/PROMOTER_APP.md):
-#   1. the App ID au.com.lunagroup.promoters on the TPR team, with Push
-#      Notifications ticked;
-#   2. the app's record in App Store Connect (its numeric id goes in
-#      APP_STORE_APP_ID below);
-#   3. this repo added in Codemagic, which already holds the App Store Connect
-#      key under the name "Codemagic" for the other Luna apps.
+# NOTHING HERE RUNS until this repo is added in Codemagic, which already
+# holds the App Store Connect key under the name "Codemagic" for the other
+# Luna apps (see docs/PROMOTER_APP.md). The other two things it needs exist
+# as of 14 Dec 2026: the App ID au.com.lunagroup.promoters on the TPR team
+# with Push Notifications, and the app's record in App Store Connect.
 #
 # WHAT IT DOES. Installs dependencies, generates the Capacitor iOS project
 # from capacitor.config.ts, signs it with the App Store profile Codemagic
@@ -45,9 +42,9 @@ workflows:
       vars:
         BUNDLE_ID: "au.com.lunagroup.promoters"
         APP_NAME: "Luna Promoters"
-        # Numeric App Store app id. Filled in once the app exists in App Store
-        # Connect; until then the build number starts from 1.
-        APP_STORE_APP_ID: ""
+        # Numeric App Store app id of "Luna Promoters" in App Store Connect
+        # (record created 14 Dec 2026). Not a secret.
+        APP_STORE_APP_ID: "6846926271"
 
     triggering:
       events:
