@@ -81,7 +81,7 @@ export function PromoterShell({
         </header>
         <main className="flex flex-1 flex-col gap-3 px-4 pb-[96px] pt-1">
           {children}
-          {!preview && current !== '/account' && <PhoneSettingsLink className="sc-muted mx-auto mt-1 flex min-h-[44px] items-center px-3 text-[13px] no-underline" />}
+          {!preview && current !== '/account' && <PhoneSettingsLink always className="sc-muted mx-auto mt-1 flex min-h-[44px] items-center px-3 text-[13px] no-underline" />}
         </main>
       </div>
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20" style={{ background: '#141418', borderTop: '1px solid var(--sc-line)' }}>

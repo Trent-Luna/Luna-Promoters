@@ -9,6 +9,7 @@ import { PromotersBrowser } from './browser'
 import { AutoApproveToggle } from './auto-approve'
 import { QueueBanner } from './queue-banner'
 import { loadPayDetails } from '@/lib/pay/data'
+import { isDeletedEmail } from '@/lib/account-deletion'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,7 +37,8 @@ export default async function AdminPromoters({ searchParams }: { searchParams: P
 
   const perfBy = new Map<string, { registered: number; checked: number }>()
   for (const r of perf ?? []) perfBy.set(r.promoter_id, { registered: r.registered_count ?? 0, checked: (r.checked_in_count ?? 0) + (r.bonus_checked_in ?? 0) })
-  const rows = (promoters ?? []).map((p: any) => ({
+  // Deleted accounts keep a row for the door's records; they are not promoters to manage.
+  const rows = (promoters ?? []).filter((p: any) => !isDeletedEmail(p.email)).map((p: any) => ({
     ...p,
     month_registered: perfBy.get(p.id)?.registered ?? 0,
     month_checked_in: perfBy.get(p.id)?.checked ?? 0,

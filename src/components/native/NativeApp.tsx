@@ -39,14 +39,16 @@ function inApp(): boolean {
 }
 
 /**
- * A link to the Account page's switches (notifications, Face ID), shown
- * inside the app only. On the website it renders nothing.
+ * A link to the Account page. For staff it shows inside the app only, where
+ * the page holds this phone's switches, and the website is unchanged. For a
+ * promoter it always shows (`always`), on the website too: Account is where
+ * they delete their account.
  */
-export function PhoneSettingsLink({ className = '' }: { className?: string }) {
-  const [show, setShow] = useState(false)
-  useEffect(() => { setShow(inApp()) }, [])
-  if (!show) return null
-  return <Link href="/account" className={className}>This phone</Link>
+export function PhoneSettingsLink({ className = '', always = false, label }: { className?: string; always?: boolean; label?: string }) {
+  const [app, setApp] = useState(false)
+  useEffect(() => { setApp(inApp()) }, [])
+  if (!always && !app) return null
+  return <Link href="/account" className={className}>{label ?? (always ? 'Account' : 'This phone')}</Link>
 }
 
 /** Children only inside the app, for the Account page's "This phone" section. */

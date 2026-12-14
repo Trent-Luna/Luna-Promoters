@@ -252,7 +252,8 @@ function PublicShell({
           )}
           <div className="ml-auto flex items-center gap-2">
             {right}
-            <PhoneSettingsLink className="text-sm text-luna-muted hover:text-luna-gold px-2 py-1" />
+            {/* A promoter always has the link (Account is where they delete their account); door staff only in the app. */}
+            <PhoneSettingsLink always={nav === PROMOTER_NAV} className="text-sm text-luna-muted hover:text-luna-gold px-2 py-1" />
             <SignOut />
           </div>
         </div>

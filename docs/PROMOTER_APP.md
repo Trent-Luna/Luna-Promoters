@@ -37,9 +37,20 @@ The door sends nothing extra until the Apple keys are in Vercel, and the server 
 - `src/app/account/`: the Account page.
 - `supabase/migrations/0065_promoter_push.sql`: the two tables. Not applied by the build.
 
+## Delete my account
+
+Apple requires it in any app where people can create an account. A promoter (never a staff login) finds it on the Account page, on the website and in the app, and confirms with their password. `src/lib/account-deletion.ts` holds the rules:
+
+- The promoter's row is kept, because the door's records and payouts hang off it, with everything personal overwritten: name, email, mobile, date of birth, socials, suburb, their promoter code (so their link and QR stop working) and the link to their login.
+- Their phones, cash-or-credit choices and Luna's notes about them are removed. Bank details and ABN are removed, unless cash is approved and unpaid: then they are kept until it is paid and removed straight after.
+- The login is deleted, or emptied and banned for good where the database will not let it go.
+- Approved cash is still paid. Credit approved but not yet added to their Luna VIP account, and anything not yet approved, is given up; the screen says so, with the amounts, before they confirm.
+- It is switched on by applying migration 0066. Until then there is no Delete card.
+
+**Not automatic yet: the Luna CRM.** Migration 0066 stops the CRM being sent the emptied row. The person's existing CRM contact is still there until it is removed in the CRM, where it is found by the promoter's id (source `promoter_os`). Each deletion writes an audit entry (`promoter_account_deleted`), which is the list to work from.
+
 ## Still to do before Apple will take it
 
-- **Delete my account.** Apple requires it in any app where people can create an account, and promoters can. Not built yet: it needs Trent's decisions on what happens to a deleted promoter's unpaid earnings, their guest list history and their CRM record.
 - **A reviewer login.** A demo promoter with made-up guests, created at submission time.
 - **The new promoter screens switched on** (Admin > Payouts), so the app opens on them and not the old dashboard.
 
@@ -49,7 +60,7 @@ The door sends nothing extra until the Apple keys are in Vercel, and the server 
 2. **App Store Connect:** create the app record "Luna Promoters". Its numeric id goes into `APP_STORE_APP_ID` in `codemagic.yaml`. This is also the real test of whether the name is free.
 3. **Codemagic:** add the Luna-Promoters repo. The App Store Connect key is already there under the name `Codemagic`.
 4. **Vercel, project luna-promoters:** `APNS_KEY_ID` (T48HLS4B8U, the existing "Luna APNs" key), `APNS_TEAM_ID` (9BNS5CY6F6), `APNS_BUNDLE_ID` (`au.com.lunagroup.promoters`) and `APNS_PRIVATE_KEY` (the .p8's contents; Trent only).
-5. **Say "apply"** for migration 0065.
+5. **Say "apply"** for migration 0066 (Delete my account). 0063 to 0065 were applied on 14 Dec 2026.
 6. **Submit for Review**, and answer Apple's export and privacy questions.
 
 ## Not verified
@@ -58,4 +69,6 @@ Nothing has run on a real iPhone. The iOS project was generated on Linux and rea
 
 ## Worth checking in the other Luna apps
 
-`scripts/ios-prepare.sh` here adds the two AppDelegate methods Capacitor's push plugin needs to receive Apple's device token. The copy in DJ-Rosters this was ported from does not have them, and on 14 Dec 2026 Luna Reservations' `push_subscriptions` table was empty. If the other apps' scripts are the same, their notifications may never have registered a phone.
+Checked 14 Dec 2026. `scripts/ios-prepare.sh` here adds the two AppDelegate methods Capacitor's push plugin needs to receive Apple's device token. Luna Atlas (which Luna Proof shares) and Luna Reservations have them too; **Luna DJ does not** (DJ-Rosters `origin/main`), so a Luna DJ phone can never register for notifications until its script gains them and the app is rebuilt.
+
+Separately, no phone is registered in any of the three: `push_subscriptions` is empty for Atlas, Luna DJ and Reservations. For Atlas and Reservations the cause is not known. It needs a phone in hand: allow notifications in the app, then see whether a row appears and what the app logs if it does not. The same check is the first thing to do with this app in TestFlight.
