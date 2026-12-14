@@ -3,6 +3,7 @@ import { getSession, hasRole } from '@/lib/auth'
 import { createServiceClient } from '@/lib/supabase/server'
 import { toCSV } from '@/lib/format'
 import { pct } from '@/lib/format'
+import { checkInRows } from '@/lib/check-ins'
 
 export const dynamic = 'force-dynamic'
 
@@ -64,7 +65,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ type
         r.guests?.date_of_birth, r.guests?.instagram, r.venues?.name, r.events?.name, r.events?.event_date,
         r.promoters?.full_name, r.promoters?.promoter_code, r.status,
         r.status === 'checked_in' ? 'Yes' : 'No',
-        r.check_ins?.[0]?.checked_in_at ?? '', r.special_occasion ?? '', r.marketing_consent ? 'Yes' : 'No', r.created_at])
+        checkInRows(r.check_ins)[0]?.checked_in_at ?? '', r.special_occasion ?? '', r.marketing_consent ? 'Yes' : 'No', r.created_at])
       csv = toCSV(['Guest ID', 'First Name', 'Last Name', 'Email', 'Phone', 'Date of Birth', 'Instagram',
         'Venue', 'Event', 'Event Date', 'Promoter Name', 'Promoter Code', 'Registered Status',
         'Checked In', 'Check-in Time', 'Special Occasion', 'Marketing Consent', 'Created Date'], rows)
@@ -74,8 +75,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ type
         r.events?.name, r.venues?.name, r.events?.event_date,
         r.guests?.first_name, r.guests?.last_name, r.guests?.email, r.guests?.mobile,
         r.promoters?.full_name, r.promoters?.promoter_code, r.status,
-        r.status === 'checked_in' ? 'Yes' : 'No', r.check_ins?.[0]?.checked_in_at ?? '',
-        r.check_ins?.[0]?.notes ?? ''])
+        r.status === 'checked_in' ? 'Yes' : 'No', checkInRows(r.check_ins)[0]?.checked_in_at ?? '',
+        checkInRows(r.check_ins)[0]?.notes ?? ''])
       csv = toCSV(['Event Name', 'Venue', 'Event Date', 'Guest First Name', 'Guest Last Name', 'Email',
         'Phone', 'Promoter Name', 'Promoter Code', 'Registered Status', 'Checked In', 'Check-in Time',
         'Door Notes'], rows)
