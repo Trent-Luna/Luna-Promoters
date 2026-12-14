@@ -8,6 +8,7 @@ import { Icon } from '@/components/icons'
 import { PromotersBrowser } from './browser'
 import { AutoApproveToggle } from './auto-approve'
 import { QueueBanner } from './queue-banner'
+import { loadPayDetails } from '@/lib/pay/data'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,12 +30,17 @@ export default async function AdminPromoters({ searchParams }: { searchParams: P
     supabase.from('promoter_performance').select('promoter_id,registered_count,checked_in_count,bonus_checked_in').eq('period_month', mStr),
   ])
 
+  // Bank details and ABN on file, for the "Getting paid" column. Not ready
+  // (migration 0064 not applied) leaves the column blank rather than saying "none".
+  const payDetails = await loadPayDetails(supabase)
+
   const perfBy = new Map<string, { registered: number; checked: number }>()
   for (const r of perf ?? []) perfBy.set(r.promoter_id, { registered: r.registered_count ?? 0, checked: (r.checked_in_count ?? 0) + (r.bonus_checked_in ?? 0) })
   const rows = (promoters ?? []).map((p: any) => ({
     ...p,
     month_registered: perfBy.get(p.id)?.registered ?? 0,
     month_checked_in: perfBy.get(p.id)?.checked ?? 0,
+    pay: payDetails.ready ? (payDetails.rows.has(p.id) ? { tail: payDetails.rows.get(p.id)!.account_tail, abn: payDetails.rows.get(p.id)!.abn_status === 'has' } : null) : undefined,
   }))
 
   const pending = rows.filter(p => p.status === 'pending')

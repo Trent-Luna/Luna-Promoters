@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, it, expect } from 'vitest'
-import { ADMIN_GROUPS, ADMIN_NAV, fullSize, groupLabelFor, groupsFor, sectionFor } from './AdminNav'
+import { ADMIN_GROUPS, ADMIN_NAV, fullSize, groupLabelFor, groupsFor, sectionFor, tabsFor } from './AdminNav'
 import { VENUE_NAV } from './nav'
 
 /**
@@ -126,6 +126,26 @@ describe('admin navigation', () => {
     // A venue manager's tabs are only the pages they may open.
     expect(sectionFor(groupsFor(VENUE_NAV), '/admin/events')?.items.map(i => i.href)).toEqual(
       ['/admin/events', '/admin/whats-on', '/admin/blackout'])
+  })
+
+  it('puts University, Off Campus and Close Friends under one Members tab', () => {
+    const people = sectionFor(ADMIN_GROUPS, '/admin/promoters')!
+    // Four tabs, not seven.
+    expect(tabsFor(people, '/admin/promoters')).toMatchObject({ active: '/admin/promoters', under: [] })
+    expect(tabsFor(people, '/admin/promoters').tabs.map(i => i.label)).toEqual(['Promoters', 'Members', 'Guests', 'Staff'])
+    // On a program's page the Members tab is lit and the programs are the row beneath it.
+    const uni = tabsFor(people, '/admin/university')
+    expect(uni.active).toBe('/admin/members')
+    expect(uni.under.map(i => [i.label, i.href])).toEqual([
+      ['All', '/admin/members'], ['University', '/admin/university'], ['Off Campus', '/admin/offcampus'], ['Close Friends', '/admin/close-friends'],
+    ])
+    expect(tabsFor(people, '/admin/members').under).toHaveLength(4)
+    // Still reachable, each exactly once.
+    for (const href of ['/admin/members', '/admin/university', '/admin/offcampus', '/admin/close-friends']) expect(ADMIN_NAV.map(i => i.href)).toContain(href)
+    // A venue manager cannot open Members, so Close Friends is a tab of its own for them.
+    const theirs = sectionFor(groupsFor(VENUE_NAV), '/admin/close-friends')!
+    expect(tabsFor(theirs, '/admin/close-friends')).toMatchObject({ active: '/admin/close-friends', under: [] })
+    expect(tabsFor(theirs, '/admin/close-friends').tabs.map(i => i.href)).toEqual(['/admin/close-friends'])
   })
 
   it('names a one-page section by its page when the viewer can reach only one of several', () => {
