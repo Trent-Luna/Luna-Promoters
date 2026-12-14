@@ -1,54 +1,66 @@
 export interface NavItem { href: string; label: string; icon?: string }
-export interface NavGroup { label?: string; items: NavItem[] }
+export interface NavGroup { label?: string; icon?: string; items: NavItem[] }
 
 /**
- * Grouped admin navigation. One source of truth: the desktop sidebar, the
- * mobile disclosure, the page eyebrow and the venue-manager sidebar are all
- * derived from this list.
+ * The admin navigation, by job. One source of truth: the desktop sidebar, the
+ * mobile disclosure, the tabs across the top of a page, the page eyebrow and
+ * the venue-manager sidebar are all derived from this list.
+ *
+ * Trent, 14 Dec 2026, on the back end: "too much in the menu". The side menu
+ * shows these six sections and nothing else; a section's pages are the tabs
+ * across the top of the page (AppShell). Every page is still here exactly
+ * once, so nothing became unreachable: it is one tap further in, in a place
+ * named for the job it does.
  */
 export const ADMIN_GROUPS: NavGroup[] = [
   {
+    label: 'Home', icon: 'home',
     items: [
       { href: '/admin', label: 'Overview', icon: 'home' },
-      { href: '/admin/mylink', label: 'My Link', icon: 'link' },
       { href: '/admin/summary', label: 'Weekly Summary', icon: 'chart' },
+      { href: '/admin/leaderboards', label: 'Leaderboards', icon: 'trophy' },
     ],
   },
   {
-    label: 'Manage',
+    label: 'Tonight', icon: 'bolt',
     items: [
-      { href: '/admin/promoters', label: 'Promoters', icon: 'users' },
-      { href: '/admin/university', label: 'University', icon: 'grad' },
-      { href: '/admin/offcampus', label: 'Off Campus', icon: 'trophy' },
-      { href: '/admin/guests', label: 'Guests', icon: 'list' },
       { href: '/admin/guestlists', label: 'Guestlists', icon: 'cal' },
-      { href: '/admin/moved-nights', label: 'Moved nights', icon: 'cal' },
-      { href: '/admin/events', label: 'Events', icon: 'clock' },
-      { href: '/admin/whats-on', label: "What's On", icon: 'star' },
-      { href: '/admin/blackout', label: 'Blackout', icon: 'ban' },
-      { href: '/admin/venues', label: 'Venues', icon: 'building' },
-      { href: '/admin/staff', label: 'Staff', icon: 'badge' },
-    ],
-  },
-  {
-    label: 'Operations',
-    items: [
       { href: '/reception', label: 'Door Check-in', icon: 'door' },
     ],
   },
   {
-    label: 'Reports',
+    label: 'People', icon: 'users',
     items: [
-      { href: '/admin/payouts', label: 'Payouts', icon: 'chart' },
-      { href: '/admin/leaderboards', label: 'Leaderboards', icon: 'trophy' },
+      { href: '/admin/promoters', label: 'Promoters', icon: 'users' },
+      { href: '/admin/university', label: 'University', icon: 'grad' },
+      { href: '/admin/offcampus', label: 'Off Campus', icon: 'trophy' },
       { href: '/admin/close-friends', label: 'Close Friends', icon: 'star' },
-      { href: '/admin/exports', label: 'Exports', icon: 'download' },
+      { href: '/admin/guests', label: 'Guests', icon: 'list' },
+      { href: '/admin/staff', label: 'Staff', icon: 'badge' },
     ],
   },
   {
-    label: 'Settings',
+    label: 'Nights', icon: 'cal',
     items: [
+      { href: '/admin/events', label: 'Events', icon: 'clock' },
+      { href: '/admin/whats-on', label: "What's On", icon: 'star' },
+      { href: '/admin/blackout', label: 'Blackout', icon: 'ban' },
+      { href: '/admin/moved-nights', label: 'Moved nights', icon: 'cal' },
+    ],
+  },
+  {
+    label: 'Money', icon: 'chart',
+    items: [
+      { href: '/admin/payouts', label: 'Payouts', icon: 'chart' },
+    ],
+  },
+  {
+    label: 'Set-up', icon: 'sliders',
+    items: [
+      { href: '/admin/venues', label: 'Venues', icon: 'building' },
       { href: '/admin/tiers', label: 'Tiers', icon: 'sliders' },
+      { href: '/admin/mylink', label: 'My Link', icon: 'link' },
+      { href: '/admin/exports', label: 'Exports', icon: 'download' },
     ],
   },
 ]
@@ -77,11 +89,21 @@ export function groupsFor(nav: NavItem[]): NavGroup[] {
   const extra = nav.filter(i => !known.has(i.href))
   const wanted = new Set(nav.map(i => i.href))
   const groups = ADMIN_GROUPS
-    .map(g => ({ label: g.label, items: g.items.filter(i => wanted.has(i.href)) }))
+    .map(g => ({ label: g.label, icon: g.icon, items: g.items.filter(i => wanted.has(i.href)) }))
     .filter(g => g.items.length > 0)
   if (extra.length === 0) return groups
   if (groups[0] && !groups[0].label) return [{ items: [...extra, ...groups[0].items] }, ...groups.slice(1)]
   return [{ items: extra }, ...groups]
+}
+
+/** The section a page sits in, with the pages a viewer of `groups` can reach in it. */
+export function sectionFor(groups: NavGroup[], href: string): NavGroup | undefined {
+  return groups.find(g => !!g.label && g.items.some(i => i.href === href))
+}
+
+/** How many pages a section has for an admin: a narrower nav may see fewer. */
+export function fullSize(label: string | undefined): number {
+  return ADMIN_GROUPS.find(g => g.label === label)?.items.length ?? 0
 }
 
 /**
