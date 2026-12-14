@@ -352,3 +352,23 @@ html:has(.skin-glass) body {
 .skin-score .btn-gold { background: var(--sc-lime); color: #0a0a0c; }
 .skin-score .btn-gold:hover { background: #dcff6e; }
 .skin-score .text-luna-gold { color: var(--sc-lime); }
+
+/* ── Sign-up, Login and after-apply in the same look ───────────────────────
+   Trent, 14 Dec 2026: "go ahead and build it". Only on once promoter pay is
+   switched on. Scoped to .sc-join so the promoter's own screens, which also
+   sit inside .skin-score, keep the fields they have. */
+.skin-score.sc-join { color-scheme: dark; }
+.skin-score.sc-join .label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 500; line-height: 18px; color: #a6a6b0; }
+.skin-score.sc-join .input { width: 100%; height: 48px; padding: 0 14px; border-radius: 12px; background: #1d1d24; border: 1px solid var(--sc-line); color: #f4f4f0; font-size: 16px; }
+.skin-score.sc-join .input::placeholder { color: #8e8e99; }
+.skin-score.sc-join .input:focus { border-color: var(--sc-lime); outline: none; }
+.skin-score.sc-join input[type='checkbox'] { width: 22px; height: 22px; accent-color: var(--sc-lime); }
+.skin-score.sc-join .sc-btn { cursor: pointer; }
+.skin-score.sc-join .sc-btn:disabled { cursor: default; }
+.skin-score.sc-join .sc-btn-line:disabled { opacity: 0.5; }
+.skin-score.sc-join .sc-join-pill { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--sc-lime); color: var(--sc-lime); font-size: 13px; font-weight: 600; line-height: 16px; white-space: nowrap; }
+.skin-score.sc-join .sc-tile { background: #141418; border: 1px solid var(--sc-line); border-radius: 16px; padding: 12px; min-width: 0; }
+.skin-score.sc-join .sc-seg { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #1d1d24; border: 1px solid var(--sc-line); }
+.skin-score.sc-join .sc-seg > button { flex: 1; min-height: 44px; border-radius: 9px; font-size: 15px; font-weight: 600; color: #f4f4f0; }
+.skin-score.sc-join .sc-seg > button[aria-checked='true'] { background: var(--sc-lime); color: #0a0a0c; }
+.skin-score.sc-join .sc-more { display: flex; width: 100%; min-height: 48px; align-items: center; justify-content: space-between; padding: 0 14px; border: 1px dashed rgba(255, 255, 255, 0.22); border-radius: 12px; font-size: 15px; text-align: left; }

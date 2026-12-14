@@ -4,11 +4,14 @@ import { JoinWhatsApp } from '@/components/JoinWhatsApp'
 import { getWhatsappInvite } from '@/lib/whatsapp'
 import { promoterNightFor } from '@/lib/promoter-nights'
 import { nightFont } from '@/app/night-font'
+import { JoinDone } from '@/components/join/Done'
+import { joinLook } from '@/lib/join-look'
+import { joinRole } from '@/lib/join'
 
 export const dynamic = 'force-dynamic'
 
-export default async function SignupSuccess({ searchParams }: { searchParams: Promise<{ approved?: string; v?: string }> }) {
-  const { approved, v } = await searchParams
+export default async function SignupSuccess({ searchParams }: { searchParams: Promise<{ approved?: string; v?: string; c?: string; preview?: string }> }) {
+  const { approved, v, c, preview } = await searchParams
   // An applicant who came through a night's page (?v=sonda) stays in its look.
   const night = promoterNightFor(v)
   const team = night ? `${night.name} promoter team` : 'Luna Group promoter team'
@@ -16,6 +19,16 @@ export default async function SignupSuccess({ searchParams }: { searchParams: Pr
   // The invite goes here as well as in the welcome email: this is the moment
   // they are actually holding their phone, and it costs one tap.
   const whatsappInvite = isApproved ? await getWhatsappInvite() : null
+
+  // Sent from the green and black form (it hands on the role as ?c=): stay in
+  // that look. A night's applicant, and anyone from the older form, does not.
+  if (!night && (c === 'promoter' || c === 'dj' || c === 'staff')) {
+    const look = await joinLook(preview)
+    if (look.on) {
+      return <JoinDone deal={look.deal} role={joinRole(c)} approved={isApproved}
+        previewing={look.previewing} whatsappInvite={whatsappInvite} />
+    }
+  }
 
   return (
     <main className={`min-h-screen flex items-center justify-center p-5 ${night ? `${nightFont.variable} ${night.skin}` : ''}`}>

@@ -49,6 +49,17 @@ Apple requires it in any app where people can create an account. A promoter (nev
 
 **Not automatic yet: the Luna CRM.** Migration 0066 stops the CRM being sent the emptied row. The person's existing CRM contact is still there until it is removed in the CRM, where it is found by the promoter's id (source `promoter_os`). Each deletion writes an audit entry (`promoter_account_deleted`), which is the list to work from.
 
+## Sign-up, Login and after-apply in the same look
+
+Trent, 14 Dec 2026, on the mock-up: "yes put mamacita in the venue. go ahead and build it". The pages a new promoter sees before they are in (apply, Login, "Application received", "You're in") wear the app's green and black once **promoter pay is switched on** in Admin > Payouts. That is the same switch that turns on the new promoter screens, so the page never promises money that is not being paid yet. Until then every one of them renders exactly as before.
+
+- `src/lib/join.ts` works out what the page says from the pay settings: the per-guest range, the biggest one-night bonus, the booth share, the credit bonus and the cash minimum. Change a rate in Admin > Payouts and the page says the new one. A rule that is off has no tile. `src/lib/join-look.ts` reads the switch.
+- Promoters and DJs see the pay pitch. Staff sign up through the same form and see a plain page with no money on it, because staff do not earn per guest.
+- The venues named are Eclipse, AfterDark, Su Casa, Pump and Mamacita (`JOIN_VENUES`).
+- The form sends the same application through the same database function as before. The two agreement ticks keep their existing wording.
+- Looking before it is on: signed in as an admin, add `?preview=1`, for example `/memberships/promoter?preview=1`, `/login?preview=1` or `/signup/success?c=promoter&preview=1`. Nobody else gets the new look from that link.
+- Left as they are: Close Friends sign-up, a promoter-run night's own pages (`?v=`), the memberships picker, the University page, the guest list pages and the password-reset page.
+
 ## Still to do before Apple will take it
 
 - **A reviewer login.** A demo promoter with made-up guests, created at submission time.
