@@ -9,6 +9,7 @@ import { TonightStrip } from './tonight-strip'
 import type { NightVenue } from '../tonight-board'
 import type { TonightRow } from '@/lib/admin-tonight'
 import { boothOffersEnabled, canSendBoothOfferSomewhere } from '@/lib/booth-offer-access'
+import { checkInRows } from '@/lib/check-ins'
 
 export const dynamic = 'force-dynamic'
 
@@ -39,7 +40,8 @@ export default async function AdminGuestlists({ searchParams }: { searchParams: 
         .order('id').range(page * 1000, page * 1000 + 999)
       if (error) { tonightRows = null; break }
       for (const r of (data ?? []) as any[]) {
-        const scans = ((r.check_ins ?? []) as any[]).map(c => c.checked_in_at as string).filter(Boolean).sort()
+        // One object per registration from the database, never a list: see check-ins.ts.
+        const scans = checkInRows(r.check_ins).map(c => c.checked_in_at as string).filter(Boolean).sort()
         tonightRows.push({
           venueName: r.venues?.name ?? '', first: r.guests?.first_name ?? null, last: r.guests?.last_name ?? null,
           promoter: r.promoters && !r.promoters.is_house ? r.promoters.full_name : null, status: r.status, scannedAt: scans[scans.length - 1] ?? null,

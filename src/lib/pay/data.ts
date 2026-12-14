@@ -12,6 +12,7 @@
  * answers "not ready" and the rest of the app carries on as before.
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { checkInRows } from '@/lib/check-ins'
 import { listPromoterBooths } from '@/lib/reservations-offers'
 import type { PayDetailsRow } from './bank'
 import {
@@ -144,7 +145,8 @@ export async function loadFeed(
     const { data, error } = await q.order('id').range(page * 1000, page * 1000 + 999)
     if (error) throw new Error(error.message)
     for (const r of (data ?? []) as any[]) {
-      const scans = ((r.check_ins ?? []) as any[]).filter(c => !c.no_entry && c.checked_in_at)
+      // One object per registration from the database, never a list: see check-ins.ts.
+      const scans = checkInRows(r.check_ins).filter(c => !c.no_entry && c.checked_in_at)
         .sort((a, b) => Date.parse(a.checked_in_at) - Date.parse(b.checked_in_at))
       const scan = scans[0] ?? null
       const g = r.guests ?? {}
