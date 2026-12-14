@@ -1,4 +1,14 @@
-export interface NavItem { href: string; label: string; icon?: string }
+export interface NavItem {
+  href: string; label: string; icon?: string
+  /**
+   * The page this one sits under. Its tab is the parent's; the pages that
+   * share a parent are a second row beneath the tabs. Members is the parent of
+   * University, Off Campus and Close Friends, so the three programs read as
+   * one place (Trent, 14 Dec 2026). A viewer who cannot open the parent sees
+   * the page as a tab of its own.
+   */
+  parent?: string
+}
 export interface NavGroup { label?: string; icon?: string; items: NavItem[] }
 
 /**
@@ -32,9 +42,10 @@ export const ADMIN_GROUPS: NavGroup[] = [
     label: 'People', icon: 'users',
     items: [
       { href: '/admin/promoters', label: 'Promoters', icon: 'users' },
-      { href: '/admin/university', label: 'University', icon: 'grad' },
-      { href: '/admin/offcampus', label: 'Off Campus', icon: 'trophy' },
-      { href: '/admin/close-friends', label: 'Close Friends', icon: 'star' },
+      { href: '/admin/members', label: 'Members', icon: 'grad' },
+      { href: '/admin/university', label: 'University', icon: 'grad', parent: '/admin/members' },
+      { href: '/admin/offcampus', label: 'Off Campus', icon: 'trophy', parent: '/admin/members' },
+      { href: '/admin/close-friends', label: 'Close Friends', icon: 'star', parent: '/admin/members' },
       { href: '/admin/guests', label: 'Guests', icon: 'list' },
       { href: '/admin/staff', label: 'Staff', icon: 'badge' },
     ],
@@ -99,6 +110,22 @@ export function groupsFor(nav: NavItem[]): NavGroup[] {
 /** The section a page sits in, with the pages a viewer of `groups` can reach in it. */
 export function sectionFor(groups: NavGroup[], href: string): NavGroup | undefined {
   return groups.find(g => !!g.label && g.items.some(i => i.href === href))
+}
+
+/**
+ * A section's tabs for whoever is looking, and the second row under them.
+ * `tabs` are the pages with no parent (or whose parent this viewer cannot
+ * open); `active` is the tab to light; `under` is the parent and its children
+ * when the page on screen is one of them, else empty.
+ */
+export function tabsFor(section: NavGroup, current: string): { tabs: NavItem[]; active: string; under: NavItem[] } {
+  const hrefs = new Set(section.items.map(i => i.href))
+  const parentOf = (i: NavItem) => (i.parent && hrefs.has(i.parent) ? i.parent : undefined)
+  const here = section.items.find(i => i.href === current)
+  const active = (here && parentOf(here)) ?? current
+  const children = section.items.filter(i => parentOf(i) === active)
+  const top = section.items.find(i => i.href === active)
+  return { tabs: section.items.filter(i => !parentOf(i)), active, under: children.length && top ? [{ ...top, label: 'All' }, ...children] : [] }
 }
 
 /** How many pages a section has for an admin: a narrower nav may see fewer. */

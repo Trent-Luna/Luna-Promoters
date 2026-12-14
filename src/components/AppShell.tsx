@@ -4,7 +4,7 @@ import { SidebarLink, TabLink } from './ui'
 import { SignOut } from './SignOut'
 import { Icon } from './icons'
 import { SearchBox } from './SearchBox'
-import { ADMIN_NAV, ADMIN_GROUPS, fullSize, groupsFor, groupLabelFor, sectionFor, type NavGroup, type NavItem } from './AdminNav'
+import { ADMIN_NAV, ADMIN_GROUPS, fullSize, groupsFor, groupLabelFor, sectionFor, tabsFor, type NavGroup, type NavItem } from './AdminNav'
 import { VENUE_NAV, roleLabel } from './nav'
 import { getSession } from '@/lib/auth'
 import { displayFont } from '@/app/display-font'
@@ -75,19 +75,36 @@ function NavGroups({ groups, current }: { groups: NavGroup[]; current: string })
 function SectionTabs({ groups, current }: { groups: NavGroup[]; current: string }) {
   const section = sectionFor(groups, current)
   if (!section || section.items.length < 2) return null
+  const { tabs, active, under } = tabsFor(section, current)
   return (
-    <nav aria-label={section.label} className="mb-6 flex flex-wrap gap-x-6 gap-y-1 border-b border-white/[0.07]">
-      {section.items.map(item => {
-        const on = item.href === current
-        return (
-          <Link key={item.href} href={item.href} aria-current={on ? 'page' : undefined}
-            className={`-mb-px inline-flex min-h-[44px] items-center border-b-2 text-sm transition ${
-              on ? 'border-luna-gold text-luna-text' : 'border-transparent text-luna-muted hover:text-luna-text'}`}>
-            {item.label}
-          </Link>
-        )
-      })}
-    </nav>
+    <>
+      <nav aria-label={section.label} className={`${under.length ? 'mb-3' : 'mb-6'} flex flex-wrap gap-x-6 gap-y-1 border-b border-white/[0.07]`}>
+        {tabs.map(item => {
+          const on = item.href === active
+          return (
+            <Link key={item.href} href={item.href} aria-current={on ? (item.href === current ? 'page' : 'true') : undefined}
+              className={`-mb-px inline-flex min-h-[44px] items-center border-b-2 text-sm transition ${
+                on ? 'border-luna-gold text-luna-text' : 'border-transparent text-luna-muted hover:text-luna-text'}`}>
+              {item.label}
+            </Link>
+          )
+        })}
+      </nav>
+      {under.length > 0 && (
+        <nav aria-label={`${section.label}: more`} className="mb-6 flex flex-wrap gap-2">
+          {under.map(item => {
+            const on = item.href === current
+            return (
+              <Link key={item.href} href={item.href} aria-current={on ? 'page' : undefined}
+                className={`inline-flex min-h-[36px] items-center rounded-full px-3.5 text-sm transition ${
+                  on ? 'side-active' : 'border border-white/[0.07] text-luna-muted hover:text-luna-text'}`}>
+                {item.label}
+              </Link>
+            )
+          })}
+        </nav>
+      )}
+    </>
   )
 }
 

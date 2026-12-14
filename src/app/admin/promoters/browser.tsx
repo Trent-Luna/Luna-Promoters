@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import {
   StatusPill, TierBadge, FilterRow, ResultCount, Th, Td, CellStack, EmptyRow, SelectPill, SearchInput,
@@ -13,6 +14,8 @@ interface P {
   current_tier: string; elite_override: boolean; category: 'promoter' | 'dj' | 'staff' | 'close_friend'
   dormant_since: string | null; last_registration_at: string | null; nudged_at: string | null
   month_registered: number; month_checked_in: number
+  /** Bank details and ABN on file (promoter pay). Undefined when they can't be read. */
+  pay?: { tail: string; abn: boolean } | null
   admin_notes: { note: string }[]
 }
 
@@ -21,6 +24,9 @@ const STATUSES = [
   { v: 'pending', label: 'Pending' },
   { v: 'approved', label: 'Approved' },
   { v: 'inactive', label: 'Inactive' },
+  { v: 'active30', label: 'Active, last 30 days' },
+  { v: 'sleeping', label: 'Sleeping' },
+  { v: 'never', label: 'Never used' },
   { v: 'suspended', label: 'Suspended' },
   { v: 'rejected', label: 'Rejected' },
 ]
@@ -40,6 +46,19 @@ const SORTS = [
   { v: 'name', label: 'Name' },
 ]
 
+/**
+ * How a promoter is going, from the last time a guest signed up on their link
+ * (Trent, 14 Dec 2026: most approved promoters aren't promoting). Active: a
+ * sign-up in the last 30 days. Sleeping: they have had one, but not in 30
+ * days. Never: approved and never had one.
+ */
+export type Activity = 'active30' | 'sleeping' | 'never'
+export function activityOf(p: { status: string; last_registration_at: string | null }, now: number): Activity | null {
+  if (p.status !== 'approved') return null
+  if (!p.last_registration_at) return 'never'
+  return now - new Date(p.last_registration_at).getTime() <= 30 * 864e5 ? 'active30' : 'sleeping'
+}
+
 function weeksSince(iso: string | null): number | null {
   if (!iso) return null
   return Math.floor((Date.now() - new Date(iso).getTime()) / (7 * 864e5))
@@ -58,10 +77,23 @@ export function PromotersBrowser({ promoters, initialStatus, initialQuery = '', 
   )
   const [q, setQ] = useState(initialQuery)
 
+  const now = useMemo(() => Date.now(), [])
+  const counts = useMemo(() => {
+    const c = { approved: 0, active30: 0, sleeping: 0, never: 0 }
+    for (const p of promoters) {
+      const a = activityOf(p, now)
+      if (a) { c.approved++; c[a]++ }
+    }
+    return c
+  }, [promoters, now])
+
   const filtered = useMemo(() => {
     const t = q.trim().toLowerCase()
     const rows = promoters.filter(p => {
       const inactive = p.status === 'approved' && !!p.dormant_since
+      if (status === 'active30' || status === 'sleeping' || status === 'never') {
+        if (activityOf(p, now) !== status) return false
+      } else
       if (status === 'inactive' && !inactive) return false
       if (status === 'approved' && (p.status !== 'approved' || inactive)) return false
       if (status && status !== 'inactive' && status !== 'approved' && p.status !== status) return false
@@ -81,10 +113,27 @@ export function PromotersBrowser({ promoters, initialStatus, initialQuery = '', 
     else if (sort === 'name') rows.sort((a, b) => a.full_name.localeCompare(b.full_name))
     // 'newest' keeps the server order (created_at desc)
     return rows
-  }, [promoters, status, cat, tier, sort, q])
+  }, [promoters, status, cat, tier, sort, q, now])
+
+  const tiles: { key: string; label: string; n: number; sub: string }[] = [
+    { key: 'approved', label: 'Approved', n: counts.approved, sub: 'Can run a list' },
+    { key: 'active30', label: 'Active', n: counts.active30, sub: 'A guest signed up in the last 30 days' },
+    { key: 'sleeping', label: 'Sleeping', n: counts.sleeping, sub: 'Used to bring guests, nothing for 30 days' },
+    { key: 'never', label: 'Never used', n: counts.never, sub: 'Approved, never had a guest sign up' },
+  ]
 
   return (
     <div className="mt-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+        {tiles.map(t => (
+          <button key={t.key} type="button" onClick={() => setStatus(status === t.key ? '' : t.key)} aria-pressed={status === t.key}
+            className={`stat text-left transition ${status === t.key ? '!border-luna-gold/70' : 'hover:border-white/20'}`}>
+            <div className="stat-num">{t.n.toLocaleString('en-AU')}</div>
+            <div className="stat-lbl">{t.label}</div>
+            <div className="text-xs text-luna-muted mt-1">{t.sub}</div>
+          </button>
+        ))}
+      </div>
       <FilterRow>
         <SearchInput className="flex-1 min-w-[240px] max-w-sm" value={q} onChange={setQ} placeholder="Search name, code, phone, email, suburb or Instagram" />
         <SelectPill label="Type" value={cat} onChange={setCat} options={CATS} />
@@ -95,7 +144,7 @@ export function PromotersBrowser({ promoters, initialStatus, initialQuery = '', 
       </FilterRow>
 
       <div className="card md:overflow-x-auto">
-        <table className="table-stack w-full text-sm md:min-w-[900px]">
+        <table className="table-stack w-full text-sm md:min-w-[1020px]">
           <thead>
             <tr className="border-b border-white/[0.07]">
               <Th className="pt-3">Promoter · code · phone</Th>
@@ -105,12 +154,13 @@ export function PromotersBrowser({ promoters, initialStatus, initialQuery = '', 
               <Th className="pt-3 text-right">Checked in (mo)</Th>
               <Th className="pt-3 text-right">Attendance</Th>
               <Th className="pt-3">Last guest</Th>
+              <Th className="pt-3">Getting paid</Th>
               <Th className="pt-3" />
             </tr>
           </thead>
           <tbody>
             {filtered.length === 0 && (
-              <EmptyRow colSpan={8}>No promoters match those filters.</EmptyRow>
+              <EmptyRow colSpan={9}>No promoters match those filters.</EmptyRow>
             )}
             {filtered.map(p => {
               const notes = p.admin_notes ?? []
@@ -122,7 +172,7 @@ export function PromotersBrowser({ promoters, initialStatus, initialQuery = '', 
                     <CellStack
                       primary={
                         <span className="flex items-center gap-1.5">
-                          {p.full_name}
+                          <Link href={`/admin/promoters/${p.id}`} className="hover:text-luna-gold hover:underline">{p.full_name}</Link>
                           {notes.length > 0 && (
                             <span className="text-luna-muted text-xs font-normal" title={notes.map(n => n.note).join('\n')}>
                               · {notes.length} note{notes.length > 1 ? 's' : ''}
@@ -153,6 +203,11 @@ export function PromotersBrowser({ promoters, initialStatus, initialQuery = '', 
                   <Td label="In (mo)" className="text-right tabular-nums">{p.status === 'approved' ? p.month_checked_in : <span className="text-luna-muted">—</span>}</Td>
                   <Td label="Attend" className="text-right tabular-nums">{p.status === 'approved' && p.month_registered > 0 ? `${pct(p.month_checked_in, p.month_registered)}%` : <span className="text-luna-muted">—</span>}</Td>
                   <Td label="Last guest" className="text-luna-muted whitespace-nowrap">{p.last_registration_at ? fmtDate(p.last_registration_at) : 'Never'}</Td>
+                  <Td label="Getting paid" className="whitespace-nowrap text-xs">
+                    {p.status !== 'approved' || p.pay === undefined ? <span className="text-luna-muted">—</span>
+                      : p.pay ? <span className="text-luna-subtle">Bank ending {p.pay.tail} · {p.pay.abn ? 'ABN on file' : 'no ABN'}</span>
+                      : <span className="text-luna-muted">No bank details</span>}
+                  </Td>
                   <Td lead className="text-right">
                     <PromoterActions id={p.id} status={p.status} elite={p.elite_override} inactive={inactive} nudgedAt={p.nudged_at} hasEmail={!!p.email} />
                   </Td>
