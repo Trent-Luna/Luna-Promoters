@@ -296,3 +296,59 @@ html:has(.skin-glass) body {
 .skin-sonda input[type='checkbox'] { accent-color: var(--sonda-ink); }
 .skin-sonda .bg-luna-surface { background: var(--sonda-field); }
 .skin-sonda a.underline:hover { color: #ffffff; }
+
+/* ── Scoreboard: the promoter app once pay is live ─────────────────────────
+   Trent, 13 Dec 2026, on the mock-ups: "a fresh look". Near-black ground,
+   signal lime for live and for money, condensed numerals. Scoped to
+   .skin-score, so the admin pages, the door and the public forms are
+   untouched. Lime on the ground is 14:1; muted text is 8:1. */
+.skin-score {
+  --luna-bg: 10 10 12;
+  --luna-surface: 29 29 36;
+  --luna-card: 20 20 24;
+  --luna-border: 46 46 54;
+  --luna-text: 244 244 240;
+  --luna-muted: 166 166 176;
+  --luna-subtle: 166 166 176;
+  --sc-lime: #c6f432;
+  --sc-coral: #ff8672;
+  --sc-line: rgba(255, 255, 255, 0.10);
+  background: #0a0a0c;
+  color: #f4f4f0;
+  font-family: var(--font-score-body), system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 20px;
+}
+.skin-score .sc-card { background: #141418; border: 1px solid var(--sc-line); border-radius: 20px; padding: 18px 20px; }
+.skin-score .sc-lab { font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #a6a6b0; line-height: 16px; }
+.skin-score .sc-num { font-family: var(--font-score-display), 'Arial Narrow', sans-serif; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.skin-score .sc-head { font-family: var(--font-score-display), 'Arial Narrow', sans-serif; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1.05; }
+.skin-score .sc-lime { color: var(--sc-lime); }
+.skin-score .sc-coral { color: var(--sc-coral); }
+.skin-score .sc-muted { color: #a6a6b0; }
+.skin-score .sc-rule { border-top: 1px solid var(--sc-line); }
+.skin-score .sc-pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 16px; white-space: nowrap; background: #1d1d24; color: #a6a6b0; }
+.skin-score .sc-pill-in { background: var(--sc-lime); color: #0a0a0c; }
+.skin-score .sc-pill-warn { background: transparent; color: var(--sc-coral); box-shadow: inset 0 0 0 1px var(--sc-coral); }
+.skin-score .sc-pill-line { background: transparent; color: var(--sc-lime); box-shadow: inset 0 0 0 1px var(--sc-lime); }
+.skin-score .sc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; border-radius: 14px; background: var(--sc-lime); color: #0a0a0c; font-weight: 600; font-size: 15px; text-decoration: none; }
+.skin-score .sc-btn:hover { background: #dcff6e; }
+.skin-score .sc-btn:disabled { opacity: 0.5; }
+.skin-score .sc-btn-line { background: transparent; color: #f4f4f0; box-shadow: inset 0 0 0 1px var(--sc-line); }
+.skin-score .sc-btn-line:hover { background: #1d1d24; }
+.skin-score .sc-link { color: var(--sc-lime); text-decoration: none; font-weight: 500; }
+.skin-score .sc-link:hover { color: #dcff6e; text-decoration: underline; }
+.skin-score .sc-bar { height: 10px; border-radius: 999px; background: #1d1d24; overflow: hidden; }
+.skin-score .sc-bar > div { height: 100%; border-radius: 999px; background: var(--sc-lime); transition: width 200ms ease-out; }
+.skin-score .sc-kv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 15px; line-height: 22px; }
+.skin-score .sc-kv > :last-child { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.skin-score .sc-live-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--sc-lime); }
+@media (prefers-reduced-motion: no-preference) {
+  .skin-score .sc-live-dot { animation: sc-pulse 1.6s ease-in-out infinite; }
+}
+@keyframes sc-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.skin-score :focus-visible { outline: 2px solid var(--sc-lime); outline-offset: 2px; }
+/* Pieces shared with the old dashboard (the link box, the QR) take the look. */
+.skin-score .btn-gold { background: var(--sc-lime); color: #0a0a0c; }
+.skin-score .btn-gold:hover { background: #dcff6e; }
+.skin-score .text-luna-gold { color: var(--sc-lime); }

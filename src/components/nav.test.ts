@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, it, expect } from 'vitest'
-import { ADMIN_GROUPS, ADMIN_NAV, groupLabelFor, groupsFor } from './AdminNav'
+import { ADMIN_GROUPS, ADMIN_NAV, fullSize, groupLabelFor, groupsFor, sectionFor } from './AdminNav'
 import { VENUE_NAV } from './nav'
 
 /**
@@ -50,8 +50,9 @@ describe('admin navigation', () => {
   })
 
   it('reaches every admin page from a phone', () => {
-    // Every item in the grouped nav must be in the flat nav, and the mobile
-    // disclosure renders the groups — so this is the list a phone can reach.
+    // Every item in the grouped nav must be in the flat nav. The mobile
+    // disclosure lists the sections and each section's pages are the tabs
+    // across the top of the page, so this is the list a phone can reach.
     const grouped = ADMIN_GROUPS.flatMap(g => g.items).map(i => i.href)
     expect(ADMIN_NAV.map(i => i.href)).toEqual(grouped)
 
@@ -89,8 +90,8 @@ describe('admin navigation', () => {
 
   it('gives every item an icon and a group label for the eyebrow', () => {
     for (const i of ADMIN_NAV) expect(i.icon, i.href).toBeTruthy()
-    expect(groupLabelFor('/admin/promoters')).toBe('Manage')
-    expect(groupLabelFor('/admin')).toBeUndefined()
+    expect(groupLabelFor('/admin/promoters')).toBe('People')
+    expect(groupLabelFor('/admin')).toBe('Home')
   })
 
   it('derives the venue-manager sidebar from the admin groups', () => {
@@ -101,6 +102,39 @@ describe('admin navigation', () => {
     expect(groups[0].items[0].href).toBe('/venue')
     expect(groups[0].label).toBeUndefined()
     // labelled groups keep the admin order and labels
-    expect(groups.filter(g => g.label).map(g => g.label)).toEqual(['Manage', 'Operations', 'Reports'])
+    expect(groups.filter(g => g.label).map(g => g.label)).toEqual(['Home', 'Tonight', 'People', 'Nights', 'Set-up'])
+  })
+
+  it('shows six sections in the side menu, by job, each with a name and an icon', () => {
+    // Trent, 14 Dec 2026: "too much in the menu". The side menu is the
+    // sections; a section's pages are tabs across the top of the page.
+    expect(ADMIN_GROUPS.map(g => g.label)).toEqual(['Home', 'Tonight', 'People', 'Nights', 'Money', 'Set-up'])
+    for (const g of ADMIN_GROUPS) {
+      expect(g.icon, g.label).toBeTruthy()
+      expect(g.items.length, g.label).toBeGreaterThan(0)
+    }
+    expect(ADMIN_GROUPS[0].items[0].href).toBe('/admin')
+  })
+
+  it('reaches the pages inside a section through tabs that need no JavaScript', () => {
+    // One tab strip, fed from the same `groups` as the menu, rendered as links.
+    const code = codeOnly(shell)
+    expect((code.match(/<SectionTabs groups=\{groups\} current=\{current\}/g) ?? []).length).toBe(1)
+    expect(sectionFor(ADMIN_GROUPS, '/admin/whats-on')?.items.map(i => i.href)).toEqual(
+      ['/admin/events', '/admin/whats-on', '/admin/blackout', '/admin/moved-nights'])
+    expect(sectionFor(ADMIN_GROUPS, '/somewhere/else')).toBeUndefined()
+    // A venue manager's tabs are only the pages they may open.
+    expect(sectionFor(groupsFor(VENUE_NAV), '/admin/events')?.items.map(i => i.href)).toEqual(
+      ['/admin/events', '/admin/whats-on', '/admin/blackout'])
+  })
+
+  it('names a one-page section by its page when the viewer can reach only one of several', () => {
+    // A venue manager reaches only Leaderboards in Home: the menu says
+    // "Leaderboards", not a "Home" that opens somebody else's overview.
+    const home = groupsFor(VENUE_NAV).find(g => g.label === 'Home')
+    expect(home?.items.map(i => i.href)).toEqual(['/admin/leaderboards'])
+    expect(fullSize('Home')).toBe(3)
+    expect(fullSize('Money')).toBe(1)
+    expect(codeOnly(shell)).toMatch(/group\.items\.length === 1 && fullSize\(group\.label\) > 1/)
   })
 })

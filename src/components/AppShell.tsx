@@ -1,9 +1,10 @@
+import Link from 'next/link'
 import { Logo } from './Logo'
 import { SidebarLink, TabLink } from './ui'
 import { SignOut } from './SignOut'
 import { Icon } from './icons'
 import { SearchBox } from './SearchBox'
-import { ADMIN_NAV, ADMIN_GROUPS, groupsFor, groupLabelFor, type NavGroup, type NavItem } from './AdminNav'
+import { ADMIN_NAV, ADMIN_GROUPS, fullSize, groupsFor, groupLabelFor, sectionFor, type NavGroup, type NavItem } from './AdminNav'
 import { VENUE_NAV, roleLabel } from './nav'
 import { getSession } from '@/lib/auth'
 import { displayFont } from '@/app/display-font'
@@ -35,23 +36,58 @@ function AtlasLink({ className = '' }: { className?: string }) {
   )
 }
 
-/** The grouped nav rows. Rendered twice — sidebar and mobile menu — from ONE list. */
+/**
+ * The side menu. Rendered twice, sidebar and mobile menu, from ONE list.
+ *
+ * One row per section (Home, Tonight, People, Nights, Money, Set-up), lit when
+ * the page on screen is anywhere inside it and linking to the section's first
+ * page; the rest of the section is the tab strip across the top of the page
+ * (SectionTabs). Two exceptions keep a narrower nav honest: items outside any
+ * section (a venue manager's own overview) are listed as themselves, and a
+ * section a viewer can reach only one page of shows that page by name rather
+ * than a section label that promises more.
+ */
 function NavGroups({ groups, current }: { groups: NavGroup[]; current: string }) {
   return (
-    <>
-      {groups.map((group, i) => (
-        <div key={group.label ?? `group-${i}`} className="space-y-0.5">
-          {group.label && (
-            <div className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-luna-muted/70">
-              {group.label}
-            </div>
-          )}
-          {group.items.map(item => (
-            <SidebarLink key={item.href} {...item} active={current === item.href} />
-          ))}
-        </div>
-      ))}
-    </>
+    <div className="space-y-0.5">
+      {groups.map((group, i) => {
+        if (!group.label) {
+          return group.items.map(item => <SidebarLink key={item.href} {...item} active={current === item.href} />)
+        }
+        if (group.items.length === 1 && fullSize(group.label) > 1) {
+          const item = group.items[0]
+          return <SidebarLink key={item.href} {...item} active={current === item.href} />
+        }
+        return (
+          <SidebarLink key={group.label ?? `group-${i}`} href={group.items[0].href} label={group.label} icon={group.icon}
+            active={group.items.some(item => item.href === current)} />
+        )
+      })}
+    </div>
+  )
+}
+
+/**
+ * A section's pages, as tabs across the top of the page. They wrap onto a
+ * second line on a phone rather than scroll sideways. Plain links, no
+ * JavaScript: this is how a phone reaches every page inside a section.
+ */
+function SectionTabs({ groups, current }: { groups: NavGroup[]; current: string }) {
+  const section = sectionFor(groups, current)
+  if (!section || section.items.length < 2) return null
+  return (
+    <nav aria-label={section.label} className="mb-6 flex flex-wrap gap-x-6 gap-y-1 border-b border-white/[0.07]">
+      {section.items.map(item => {
+        const on = item.href === current
+        return (
+          <Link key={item.href} href={item.href} aria-current={on ? 'page' : undefined}
+            className={`-mb-px inline-flex min-h-[44px] items-center border-b-2 text-sm transition ${
+              on ? 'border-luna-gold text-luna-text' : 'border-transparent text-luna-muted hover:text-luna-text'}`}>
+            {item.label}
+          </Link>
+        )
+      })}
+    </nav>
   )
 }
 
@@ -152,6 +188,7 @@ async function SidebarShell({
 
         {/* ---------- content (Atlas: max 1280px, 32/40 padding) ---------- */}
         <main className="min-w-0 w-full max-w-atlas mx-auto px-4 sm:px-6 lg:px-10 py-6 lg:py-8">
+          <SectionTabs groups={groups} current={current} />
           {(title || right) && (
             <div className="flex flex-col sm:flex-row sm:items-start gap-3 sm:gap-4 mb-6">
               <div className="min-w-0">
