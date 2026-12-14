@@ -108,11 +108,23 @@ export async function POST(req: Request) {
     return bad('rpc_failed', error.message, 502)
   }
 
-  const result = data as { ok?: boolean; error?: string; registration_id?: string; qr_token?: string } | null
+  const result = data as {
+    ok?: boolean; error?: string; registration_id?: string; qr_token?: string
+    reason?: string; message?: string; suggested?: string | null
+  } | null
   if (!result?.ok) {
     const reason = result?.error ?? 'unknown'
     // 409 for "already there", 422 for anything the caller could fix.
     const status = reason === 'duplicate' ? 409 : 422
+    // No guest list on that weekday (migration 0063): the CRM gets the reason,
+    // the sentence to show staff, and the next night that does run a list.
+    if (reason === 'guestlist_closed' && result?.reason === 'closed_weekday') {
+      const message = result.message ?? 'There is no guest list on that night.'
+      return NextResponse.json({
+        ok: false, error: reason, reason: result.reason,
+        detail: message, message, suggested: result.suggested ?? null,
+      }, { status })
+    }
     return NextResponse.json({ ok: false, error: reason }, { status })
   }
 

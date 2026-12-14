@@ -6,6 +6,7 @@ import { Icon } from '@/components/icons'
 import { StatusPill } from '@/components/ui'
 import { EmailSuggestion } from '@/components/EmailSuggestion'
 import { INVALID_GUEST_EMAIL, isValidGuestEmail } from '@/lib/guest-email'
+import { guestlistClosedMessage, guestlistVenueLabel } from '@/lib/trading'
 
 export interface Member { id: string; first_name: string; last_name: string; status: string; qr_token: string; is_host: boolean; is_me: boolean }
 
@@ -39,6 +40,13 @@ export function GroupInvite({ token, members, site, venue, dateLabel, canAdd }:
       })
       if (error) throw error
       if (!data?.ok) {
+        // No guest list on this weekday (0063), in the venue's short name.
+        if (data?.error === 'guestlist_closed' && data?.reason === 'closed_weekday') {
+          setErr(data.closed_days?.length
+            ? guestlistClosedMessage(guestlistVenueLabel(venue), data.closed_days)
+            : (data.message || 'There’s no guest list on this night.'))
+          return
+        }
         const m: Record<string, string> = {
           duplicate: 'They are already on the list for this night.',
           group_full: 'Your group is at the limit of 10.',

@@ -39,7 +39,7 @@ export async function OccasionPage({
     supabase.rpc('get_promoter_link', { p_code: 'luna' }),
     loadEventNotices(),
   ])
-  const venues = ((data?.venues ?? []) as { id: string; name: string; trading_days?: number[] | null; guestlist_until?: string | null }[])
+  const venues = ((data?.venues ?? []) as { id: string; name: string; trading_days?: number[] | null; guestlist_until?: string | null; guestlist_closed_days?: number[] | null }[])
     .filter(v => onOccasionPages(v.name))
   const blackouts = (data?.blackouts ?? []) as { venue_id: string | null; date: string }[]
   const tiles = Object.fromEntries(venues.map(v => [v.id, tileFor(v.name)]))

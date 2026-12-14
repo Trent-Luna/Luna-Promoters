@@ -18,7 +18,13 @@
  * is the PREVIOUS day, and `.getDay()` then returns the wrong weekday. Noon is
  * far enough from both edges that no offset on earth can move it across a date
  * boundary. This is the single most common way weekday logic breaks.
+ *
+ * GUEST LIST CLOSED DAYS (migration 0063) are a separate rule with the same day
+ * numbers: the venue trades, but there is no guest list (After Dark, Fridays).
+ * See guestlistClosedOn below; tradesOn still means "doors open".
  */
+
+import { themeFor } from './venue-theme'
 
 export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
 export const DAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const
@@ -164,6 +170,79 @@ export function birthdayWindow(
   }
   const from = anchor < today ? today : anchor
   return { from, to: addDays(from, days) }
+}
+
+// ── Guest list closed on chosen weekdays (migration 0063) ───────────────────
+//
+// Trent, 9 Dec 2026: "lets just turn off guest list in general on fridays"
+// (After Dark). The venue still TRADES those nights, so tradesOn() is left
+// meaning "doors open" and these sit beside it. venues.guestlist_closed_days
+// uses the same day numbers as trading_days: Postgres extract(dow), 0 Sun …
+// 5 Fri, 6 Sat. guestlist_closed_on() in the database is the authority.
+
+const DAY_PLURAL = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'] as const
+
+/** Is the guest list off on this date's weekday? Null or empty = never. Noon parse via dowOf. */
+export function guestlistClosedOn(iso: string, closedDays: number[] | null | undefined): boolean {
+  if (!closedDays || closedDays.length === 0) return false
+  const dow = dowOf(iso)
+  return dow >= 0 && closedDays.includes(dow)
+}
+
+/** "Fridays", "Fridays and Saturdays", "Fridays, Saturdays and Sundays" (Monday-first). */
+export function guestlistClosedDaysLabel(days: number[] | null | undefined): string {
+  const uniq = Array.from(new Set((days ?? []).filter((d) => d >= 0 && d <= 6)))
+  const names = uniq.sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => DAY_PLURAL[d])
+  if (names.length <= 1) return names[0] ?? ''
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}
+
+/** "There's no guest list at After Dark on Fridays." */
+export function guestlistClosedMessage(venueName: string | null | undefined, closedDays: number[] | null | undefined): string {
+  const label = guestlistClosedDaysLabel(closedDays)
+  return `There's no guest list at ${venueName || 'this venue'} on ${label || 'that night'}.`
+}
+
+/**
+ * What to call the venue in that sentence: the short name the pass and emails
+ * use (themeFor(slug).short, "After Dark"), else venues.name. The guest-list
+ * RPC returns names, not slugs, so After Dark ("Eclipse AfterDark") is matched
+ * by name the way occasion.ts tileFor does.
+ */
+export function guestlistVenueLabel(name: string | null | undefined, slug?: string | null): string {
+  const short = themeFor(slug)?.short
+  if (short) return short
+  if (name && /after\s*dark/i.test(name)) return themeFor('eclipse-afterdark')?.short ?? name
+  return name || 'this venue'
+}
+
+/** Nights the doors open AND the guest list runs, inclusive. The public picker. */
+export function guestlistNightsBetween(
+  from: string,
+  to: string,
+  tradingDays: number[] | null | undefined,
+  closedDays: number[] | null | undefined,
+  blackouts: Blackout[] = [],
+  venueId?: string | null,
+): string[] {
+  return tradingNightsBetween(from, to, tradingDays, blackouts, venueId)
+    .filter((d) => !guestlistClosedOn(d, closedDays))
+}
+
+/** The next night, counting `from`, that trades and runs a guest list. Mirrors next_guestlist_night(). */
+export function nextGuestlistNight(
+  from: string,
+  tradingDays: number[] | null | undefined,
+  closedDays: number[] | null | undefined,
+  blackouts: Blackout[] = [],
+  venueId?: string | null,
+  within = 21,
+): string | null {
+  for (let i = 0; i <= within; i++) {
+    const d = addDays(from, i)
+    if (tradesOn(d, tradingDays, blackouts, venueId) && !guestlistClosedOn(d, closedDays)) return d
+  }
+  return null
 }
 
 /** "Fri, Sat & Sun" — how a venue's week reads in a sentence. */
