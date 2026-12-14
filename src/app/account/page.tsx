@@ -1,0 +1,68 @@
+import Link from 'next/link'
+import { redirect } from 'next/navigation'
+import { getSession, hasRole, homeForRoles } from '@/lib/auth'
+import { createServiceClient } from '@/lib/supabase/server'
+import { loadSettings } from '@/lib/pay/data'
+import { AppShell } from '@/components/AppShell'
+import { navForRoles, roleLabel } from '@/components/nav'
+import { ThisPhone } from '@/components/native/this-phone'
+import { SignOut } from '@/components/SignOut'
+import { PromoterShell } from '@/app/promoter/shell'
+
+export const dynamic = 'force-dynamic'
+
+export const metadata = { title: 'Account · Luna Group' }
+
+/**
+ * Account: who is signed in, and (inside the Luna Promoters iPhone app) the
+ * switches for this phone: notifications and the Face ID lock.
+ *
+ * Reached from "This phone", a link that shows inside the app only, so the
+ * website's menus are unchanged. Anyone signed in may open it. A promoter
+ * sees it in whichever look they are living in: the new promoter screens
+ * once promoter pay is switched on, the dashboard's look until then.
+ */
+export default async function AccountPage() {
+  const s = await getSession()
+  if (!s) redirect('/login?next=/account')
+  const promoter = hasRole(s, 'promoter') && !!s.promoterId
+  const who = (
+    <>
+      <p className="break-words text-[15px] font-semibold">{s.fullName || s.email}</p>
+      {s.fullName && <p className="break-words text-sm text-luna-muted">{s.email}</p>}
+      <p className="mt-1 text-sm text-luna-muted">{roleLabel(s.roles)}</p>
+    </>
+  )
+
+  // Staff keep the back end's look even when they also have a promoter link.
+  const staff = hasRole(s, 'admin', 'venue_manager', 'reception')
+  const pay = promoter && !staff ? await loadSettings(createServiceClient()) : null
+  if (pay?.ready && pay.settings.live) {
+    return (
+      <PromoterShell current="/account" back={{ href: '/promoter', label: 'Account' }}>
+        <section aria-label="Signed in" className="sc-card">
+          <h2 className="sc-lab m-0 mb-2">Signed in as</h2>
+          {who}
+          <div className="mt-4"><SignOut /></div>
+        </section>
+        <ThisPhone push />
+      </PromoterShell>
+    )
+  }
+
+  return (
+    <AppShell nav={navForRoles(s.roles)} current="/account" title="Account">
+      <div className="flex max-w-xl flex-col gap-6">
+        <section aria-label="Signed in" className="card p-5">
+          <p className="mb-1 text-xs uppercase tracking-wide text-luna-muted">Signed in as</p>
+          {who}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Link href={homeForRoles(s.roles)} className="btn-ghost">Back</Link>
+            <SignOut />
+          </div>
+        </section>
+        <ThisPhone push={promoter} />
+      </div>
+    </AppShell>
+  )
+}

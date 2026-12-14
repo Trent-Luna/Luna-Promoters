@@ -1,0 +1,125 @@
+# Building Luna Promoters for iPhone, without a Mac.
+#
+# NOTHING HERE RUNS until three things exist, all of which need Trent signed
+# in (see docs/PROMOTER_APP.md):
+#   1. the App ID au.com.lunagroup.promoters on the TPR team, with Push
+#      Notifications ticked;
+#   2. the app's record in App Store Connect (its numeric id goes in
+#      APP_STORE_APP_ID below);
+#   3. this repo added in Codemagic, which already holds the App Store Connect
+#      key under the name "Codemagic" for the other Luna apps.
+#
+# WHAT IT DOES. Installs dependencies, generates the Capacitor iOS project
+# from capacitor.config.ts, signs it with the App Store profile Codemagic
+# fetches, builds an .ipa and sends it to TestFlight. The web app is NOT built
+# here: the shell loads the live site, so a screen change still ships through
+# Vercel exactly as it does today.
+#
+# THE iOS PROJECT IS NOT IN THE REPO. It is generated on each run, so there is
+# no Xcode project drifting out of step with the config. Every iOS setting
+# lives in capacitor.config.ts or scripts/ios-prepare.sh.
+#
+# Same pipeline as Luna DJ (Trent-Luna/DJ-Rosters codemagic.yaml). iPhone
+# first; an Android workflow is added when Google Play is set up.
+
+definitions:
+  env_versions: &env_versions
+    xcode: latest
+    cocoapods: default
+    node: 22
+
+workflows:
+  ios-promoters-testflight:
+    name: Luna Promoters, iOS to TestFlight
+    max_build_duration: 45
+    instance_type: mac_mini_m2
+
+    integrations:
+      app_store_connect: Codemagic
+
+    environment:
+      <<: *env_versions
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: au.com.lunagroup.promoters
+      vars:
+        BUNDLE_ID: "au.com.lunagroup.promoters"
+        APP_NAME: "Luna Promoters"
+        # Numeric App Store app id. Filled in once the app exists in App Store
+        # Connect; until then the build number starts from 1.
+        APP_STORE_APP_ID: ""
+
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+      # A screen change ships through Vercel and needs no build here. Only a
+      # change to the shell warrants forty minutes of a Mac.
+      cancel_previous_builds: true
+
+    when:
+      changeset:
+        includes:
+          - "capacitor.config.ts"
+          - "codemagic.yaml"
+          - "scripts/ios-prepare.sh"
+          - "native/"
+
+    scripts:
+      - name: Install dependencies
+        script: npm ci
+
+      - name: Generate and patch the iOS project
+        # `bash`, not ./ : committed from Windows, the executable bit does not
+        # always survive, and ./ would be "Permission denied".
+        script: bash ./scripts/ios-prepare.sh
+
+      - name: Install pods
+        script: |
+          cd ios/App
+          pod install
+
+      - name: Fetch signing files
+        script: |
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --create
+          keychain initialize
+          keychain add-certificates
+          xcode-project use-profiles
+
+      - name: Build the ipa
+        script: |
+          # A build number one above TestFlight's latest, so TestFlight never
+          # sees a duplicate and a rebuild of the same commit still uploads.
+          LATEST=0
+          if [ -n "$APP_STORE_APP_ID" ]; then
+            LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APP_ID" 2>/dev/null || echo 0)
+          fi
+          BUILD_NUMBER=$((LATEST + 1))
+          cd ios/App
+          agvtool new-version -all "$BUILD_NUMBER"
+          cd -
+          xcode-project build-ipa \
+            --workspace "ios/App/App.xcworkspace" \
+            --scheme "App"
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        # Nobody outside Luna sees a build without a person deciding so.
+        submit_to_app_store: false
+      email:
+        recipients:
+          - trent@lunagroup.com.au
+        notify:
+          success: false
+          failure: true

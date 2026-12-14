@@ -10,3 +10,8 @@ next-env.d.ts
 
 # scratch drop zone for files written from the cloud session (cannot be deleted from there)
 _to_delete/
+
+# The Capacitor iOS and Android projects are generated on each Codemagic build
+# by scripts/ios-prepare.sh, never committed (see codemagic.yaml).
+/ios/
+/android/

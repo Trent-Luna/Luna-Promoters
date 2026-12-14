@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { money, type TierName } from '@/lib/pay/logic'
+import { NativeApp, PhoneSettingsLink } from '@/components/native/NativeApp'
 import { scoreBody, scoreDisplay } from './score-font'
 
 const ICONS: Record<string, ReactNode> = {
@@ -50,6 +51,8 @@ export function PromoterShell({
 }) {
   return (
     <div className={`skin-score ${scoreDisplay.variable} ${scoreBody.variable} min-h-screen`}>
+      {/* Inside the iPhone app only, and not while an admin is looking at somebody else's screens. */}
+      {!preview && <NativeApp push />}
       <div className="mx-auto flex min-h-screen w-full max-w-[520px] flex-col">
         {preview && (
           <div className="flex items-center justify-between gap-3 px-5 py-2 text-[13px]" style={{ background: '#1d1d24' }}>
@@ -76,7 +79,10 @@ export function PromoterShell({
             </Link>
           )}
         </header>
-        <main className="flex flex-1 flex-col gap-3 px-4 pb-[96px] pt-1">{children}</main>
+        <main className="flex flex-1 flex-col gap-3 px-4 pb-[96px] pt-1">
+          {children}
+          {!preview && current !== '/account' && <PhoneSettingsLink className="sc-muted mx-auto mt-1 flex min-h-[44px] items-center px-3 text-[13px] no-underline" />}
+        </main>
       </div>
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20" style={{ background: '#141418', borderTop: '1px solid var(--sc-line)' }}>
         <div className="mx-auto grid h-[68px] w-full max-w-[520px] grid-cols-5" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>

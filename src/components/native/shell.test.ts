@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest'
+import fs from 'node:fs'
+import path from 'node:path'
+import config from '../../../capacitor.config'
+import { listenFor, removeQuietly } from './BiometricLock'
+import { pathFromNotification } from './push-register'
+
+// The Luna Promoters iPhone app is this site in a native shell. These are the
+// settings that, when wrong, are only found out on a phone: a missing purpose
+// string ends the app on the spot, a missing entitlement or push method means
+// no notification ever arrives, and none of them shows in a browser.
+
+const root = path.resolve(__dirname, '../../..')
+const read = (f: string) => fs.readFileSync(path.join(root, f), 'utf8')
+const script = read('scripts/ios-prepare.sh')
+
+describe('the shell', () => {
+  it('is the promoter site and nothing else', () => {
+    expect(config.appId).toBe('au.com.lunagroup.promoters')
+    expect(config.appName).toBe('Luna Promoters')
+    expect(config.server?.url).toBe('https://promoter.lunagroup.com.au/dashboard')
+    expect(config.server?.allowNavigation).toEqual(['promoter.lunagroup.com.au'])
+    expect(config.server?.cleartext).toBe(false)
+    expect(config.ios?.limitsNavigationsToAppBoundDomains).toBe(true)
+  })
+  it('has a holding page for when the site cannot be reached', () => {
+    expect(read('native/public/index.html')).toMatch(/Check your connection/)
+  })
+  it('builds with the same bundle id everywhere', () => {
+    const yaml = read('codemagic.yaml')
+    expect(yaml).toMatch(/bundle_identifier: au\.com\.lunagroup\.promoters/)
+    expect(yaml).toMatch(/BUNDLE_ID: "au\.com\.lunagroup\.promoters"/)
+    expect(script).toMatch(/BUNDLE_ID="\$\{BUNDLE_ID:-au\.com\.lunagroup\.promoters\}"/)
+    // Nobody outside Luna sees a build without a person deciding so.
+    expect(yaml).toMatch(/submit_to_app_store: false/)
+  })
+})
+
+describe('iOS purpose strings', () => {
+  for (const key of [
+    'NSFaceIDUsageDescription',
+    'NSCameraUsageDescription',
+    'NSPhotoLibraryUsageDescription',
+    'NSPhotoLibraryAddUsageDescription',
+    'NSMicrophoneUsageDescription',
+  ]) {
+    it(`writes ${key}`, () => {
+      expect(script).toMatch(new RegExp(`plist\\["${key}"\\] = \\(\\s*"[^"]{20,}"`))
+    })
+  }
+})
+
+describe('notifications can arrive', () => {
+  it('ships the push entitlement', () => {
+    expect(read('native/ios/App.entitlements')).toMatch(/<key>aps-environment<\/key>\s*<string>production<\/string>/)
+    expect(script).toMatch(/CODE_SIGN_ENTITLEMENTS = App\/App\.entitlements;/)
+  })
+  it("hands Apple's device token to the app", () => {
+    expect(script).toMatch(/didRegisterForRemoteNotificationsWithDeviceToken/)
+    expect(script).toMatch(/capacitorDidRegisterForRemoteNotifications/)
+    expect(script).toMatch(/didFailToRegisterForRemoteNotificationsWithError/)
+  })
+  it('asks iOS for remote notifications in the background modes', () => {
+    expect(script).toMatch(/modes\.add\("remote-notification"\)/)
+  })
+})
+
+describe('pressing a notification', () => {
+  it('opens a path on this site', () => {
+    expect(pathFromNotification('/promoter')).toBe('/promoter')
+    expect(pathFromNotification('/promoter/guests?x=1')).toBe('/promoter/guests?x=1')
+  })
+  it('never follows anything else', () => {
+    for (const bad of ['https://evil.example/', '//evil.example', 'javascript:alert(1)', 'promoter', '/\\evil.example', '', null, undefined, 7, {}]) {
+      expect(pathFromNotification(bad)).toBeNull()
+    }
+  })
+})
+
+describe('listening to the app (Capacitor 7 hands back a handle, or a Promise of one)', () => {
+  it('takes either shape', async () => {
+    const handle = { remove: () => {} }
+    expect(await listenFor(() => handle)).toBe(handle)
+    expect(await listenFor(() => Promise.resolve(handle))).toBe(handle)
+  })
+  it('answers null instead of throwing, so a broken lock cannot take the app down', async () => {
+    expect(await listenFor(() => { throw new Error('bridge') })).toBeNull()
+    expect(await listenFor(() => Promise.reject(new Error('bridge')))).toBeNull()
+  })
+  it('removes without caring how remove behaves', () => {
+    expect(() => removeQuietly(null)).not.toThrow()
+    expect(() => removeQuietly({ remove: () => { throw new Error('x') } })).not.toThrow()
+    expect(() => removeQuietly({ remove: () => Promise.reject(new Error('x')) })).not.toThrow()
+  })
+})
