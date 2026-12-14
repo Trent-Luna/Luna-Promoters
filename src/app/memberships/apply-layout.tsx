@@ -1,6 +1,8 @@
 import { Logo } from '@/components/Logo'
 import { PromoterSignupForm } from '../signup-form'
 import Link from 'next/link'
+import { JoinView } from '@/components/join/JoinView'
+import { joinLook } from '@/lib/join-look'
 
 type Category = 'promoter' | 'dj' | 'staff' | 'close_friend'
 
@@ -37,8 +39,16 @@ const COPY: Record<Category, { pill: string; title: string; blurb: string; formT
 
 /** Shared server layout for the promoter / DJ / staff application flows.
  *  All three use the existing promoter application (category preset). */
-export function ApplyLayout({ category, refCode = '' }: { category: Category; refCode?: string }) {
+export async function ApplyLayout({ category, refCode = '', preview }: { category: Category; refCode?: string; preview?: string }) {
   const c = COPY[category]
+  // Promoter, DJ and staff go green and black once promoter pay is switched on.
+  // Close Friends is its own Wednesday scheme and keeps the page it has.
+  if (category !== 'close_friend') {
+    const look = await joinLook(preview)
+    if (look.on) {
+      return <JoinView deal={look.deal} refCode={refCode} initialCategory={category} lockCategory hubLink previewing={look.previewing} />
+    }
+  }
   return (
     <main className="min-h-screen">
       <header className="max-w-2xl mx-auto px-5 pt-8 flex items-center justify-between">

@@ -8,10 +8,24 @@ const AGREEMENTS = [
   'I consent to Luna Group contacting me about promoter opportunities.',
 ]
 
+const ROLES: { value: string; label: string }[] = [
+  { value: 'promoter', label: 'Promoter' }, { value: 'dj', label: 'DJ' }, { value: 'staff', label: 'Staff' },
+]
+
 export function PromoterSignupForm({
   refCode = '', initialCategory = 'promoter', lockCategory = false, preferredVenue = null, nightSlug = null,
-}: { refCode?: string; initialCategory?: string; lockCategory?: boolean; preferredVenue?: string | null; nightSlug?: string | null }) {
+  look, onCategory, previewing = false,
+}: {
+  refCode?: string; initialCategory?: string; lockCategory?: boolean; preferredVenue?: string | null; nightSlug?: string | null
+  /** 'score' = the green and black layout (pay switched on). Left out, the form is exactly as it always was. */
+  look?: 'score'
+  /** Tells the page which role is picked, so it can show or hide the pay pitch. */
+  onCategory?: (category: string) => void
+  /** An admin looking ahead with ?preview=1: carried on to the next page. */
+  previewing?: boolean
+}) {
   const router = useRouter()
+  const [more, setMore] = useState(false)
   const [f, setF] = useState({
     full_name: '', mobile: '', email: '', dob: '',
     instagram: '', tiktok: '', facebook: '', suburb: '', category: initialCategory, ref: refCode,
@@ -54,11 +68,114 @@ export function PromoterSignupForm({
       const q = new URLSearchParams()
       if (data.auto_approved) q.set('approved', '1')
       if (nightSlug) q.set('v', nightSlug)
+      // The green and black pages hand the role on, so the next page matches.
+      if (look === 'score') { q.set('c', f.category); if (previewing) q.set('preview', '1') }
       const qs = q.toString()
       router.push(qs ? `/signup/success?${qs}` : '/signup/success')
     } catch (e: any) {
       setErr(e.message || 'Something went wrong. Please try again.')
     } finally { setLoading(false) }
+  }
+
+  if (look === 'score') {
+    const pick = (c: string) => { set('category', c); onCategory?.(c) }
+    return (
+      <form onSubmit={submit} className="space-y-4">
+        {!lockCategory && (
+          <div>
+            <div className="label" id="join-as">I&apos;m signing up as</div>
+            <div className="sc-seg" role="radiogroup" aria-labelledby="join-as">
+              {ROLES.map(r => (
+                <button key={r.value} type="button" role="radio" aria-checked={f.category === r.value}
+                  onClick={() => pick(r.value)}>{r.label}</button>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="grid gap-3 sm:grid-cols-2 sm:gap-x-3.5">
+          <div className="sm:col-span-2">
+            <label className="label" htmlFor="join-name">Full name</label>
+            <input id="join-name" className="input" required autoComplete="name"
+              value={f.full_name} onChange={e => set('full_name', e.target.value)} />
+          </div>
+          <div>
+            <label className="label" htmlFor="join-mobile">Mobile</label>
+            <input id="join-mobile" className="input" required type="tel" autoComplete="tel" placeholder="04xx xxx xxx"
+              value={f.mobile} onChange={e => set('mobile', e.target.value)} />
+          </div>
+          <div>
+            <label className="label" htmlFor="join-email">Email</label>
+            <input id="join-email" className="input" required type="email" autoComplete="email"
+              value={f.email} onChange={e => set('email', e.target.value)} />
+          </div>
+          <div>
+            <label className="label" htmlFor="join-dob">Date of birth <span className="font-normal">(18 or over)</span></label>
+            <input id="join-dob" className="input" required type="date" autoComplete="bday"
+              value={f.dob} onChange={e => set('dob', e.target.value)} />
+          </div>
+          <div>
+            <label className="label" htmlFor="join-ig">Instagram</label>
+            <input id="join-ig" className="input" placeholder="@handle" autoCapitalize="none"
+              value={f.instagram} onChange={e => set('instagram', e.target.value)} />
+          </div>
+        </div>
+
+        <div>
+          <button type="button" className="sc-more" aria-expanded={more} aria-controls="join-more"
+            onClick={() => setMore(m => !m)}>
+            <span>More about you <span className="sc-muted">(optional)</span></span>
+            <span aria-hidden className="sc-lime text-[22px] leading-none">{more ? '−' : '+'}</span>
+          </button>
+          <div id="join-more" className={more ? 'mt-3 grid gap-3 sm:grid-cols-2 sm:gap-x-3.5' : 'hidden'}>
+            <div>
+              <label className="label" htmlFor="join-suburb">Suburb</label>
+              <input id="join-suburb" className="input" autoComplete="address-level2"
+                value={f.suburb} onChange={e => set('suburb', e.target.value)} />
+            </div>
+            <div>
+              <label className="label" htmlFor="join-tiktok">TikTok</label>
+              <input id="join-tiktok" className="input" placeholder="@handle" autoCapitalize="none"
+                value={f.tiktok} onChange={e => set('tiktok', e.target.value)} />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor="join-fb">Facebook profile</label>
+              <input id="join-fb" className="input" placeholder="facebook.com/…" autoCapitalize="none"
+                value={f.facebook} onChange={e => set('facebook', e.target.value)} />
+            </div>
+          </div>
+        </div>
+
+        {f.category === 'promoter' && (
+          <div>
+            <label className="label" htmlFor="join-ref">Referral code <span className="font-normal">(optional)</span></label>
+            <input id="join-ref" className="input" placeholder="Code of the promoter who sent you" autoCapitalize="characters"
+              value={f.ref} onChange={e => set('ref', e.target.value.trim())} />
+          </div>
+        )}
+
+        <div className="space-y-2 pt-1">
+          {AGREEMENTS.map((a, i) => (
+            <label key={i} className="flex min-h-[44px] cursor-pointer items-start gap-3 text-[14px] leading-5">
+              <input type="checkbox" className="mt-px shrink-0" checked={agreed[i]}
+                onChange={e => setAgreed(p => p.map((x, j) => j === i ? e.target.checked : x))} />
+              <span>{a}</span>
+            </label>
+          ))}
+        </div>
+
+        {err && <p role="alert" className="sc-coral text-[14px] leading-5">{err}</p>}
+        <button className="sc-btn h-[52px] w-full text-[16px]" disabled={loading || !allAgreed}>
+          {loading ? 'Sending…' : 'Send my application'}
+        </button>
+        {!allAgreed && !loading && (
+          <p className="sc-muted text-center text-[13px] leading-[18px]">Tick both boxes above to send it.</p>
+        )}
+        <p className="sc-muted text-center text-[13px] leading-[18px]">
+          By sending this you agree to the{' '}
+          <a href="/terms" target="_blank" className="underline" style={{ color: '#f4f4f0' }}>Terms and Conditions</a>.
+        </p>
+      </form>
+    )
   }
 
   return (

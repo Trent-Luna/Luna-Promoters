@@ -7,12 +7,14 @@ import Link from 'next/link'
 import { createServiceClient } from '@/lib/supabase/server'
 import { promoterNightFor } from '@/lib/promoter-nights'
 import { NightApply } from '@/components/NightApply'
+import { JoinView } from '@/components/join/JoinView'
+import { joinLook } from '@/lib/join-look'
 
 export const dynamic = 'force-dynamic'
 
-export default async function HomePage({ searchParams }: { searchParams: Promise<{ ref?: string; v?: string }> }) {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ ref?: string; v?: string; preview?: string }> }) {
   const host = (await headers()).get('host') || ''
-  const { ref, v } = await searchParams
+  const { ref, v, preview } = await searchParams
   if (host.split(':')[0].startsWith('guestlist.')) {
     return <GuestlistContent />
   }
@@ -38,6 +40,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
   if (night) {
     return <NightApply night={night} refCode={ref ?? ''} venueId={nightVenueId} />
+  }
+
+  // Green and black once promoter pay is switched on; until then, as it was.
+  const look = await joinLook(preview)
+  if (look.on) {
+    return <JoinView deal={look.deal} refCode={ref ?? ''} previewing={look.previewing} />
   }
 
   return (
