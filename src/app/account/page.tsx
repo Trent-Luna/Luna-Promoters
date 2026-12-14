@@ -8,14 +8,16 @@ import { navForRoles, roleLabel } from '@/components/nav'
 import { ThisPhone } from '@/components/native/this-phone'
 import { SignOut } from '@/components/SignOut'
 import { PromoterShell } from '@/app/promoter/shell'
+import { deletionReady, loadOutstanding } from '@/lib/account-deletion'
+import { DeleteAccountCard } from './delete-card'
 
 export const dynamic = 'force-dynamic'
 
 export const metadata = { title: 'Account · Luna Group' }
 
 /**
- * Account: who is signed in, and (inside the Luna Promoters iPhone app) the
- * switches for this phone: notifications and the Face ID lock.
+ * Account: who is signed in, (inside the Luna Promoters iPhone app) the
+ * switches for this phone, and for a promoter, Delete my account.
  *
  * Reached from "This phone", a link that shows inside the app only, so the
  * website's menus are unchanged. Anyone signed in may open it. A promoter
@@ -36,8 +38,15 @@ export default async function AccountPage() {
 
   // Staff keep the back end's look even when they also have a promoter link.
   const staff = hasRole(s, 'admin', 'venue_manager', 'reception')
-  const pay = promoter && !staff ? await loadSettings(createServiceClient()) : null
-  if (pay?.ready && pay.settings.live) {
+  const db = promoter && !staff ? createServiceClient() : null
+  const pay = db ? await loadSettings(db) : null
+  // Delete my account: promoters only (never a staff login), and only once
+  // migration 0066 is applied.
+  const canDelete = db ? await deletionReady(db) : false
+  const owed = db && canDelete ? await loadOutstanding(db, s.promoterId!) : { cashCents: 0, creditCents: 0 }
+  const payLive = !!pay?.ready && pay.settings.live
+  const del = canDelete ? <DeleteAccountCard cashCents={owed.cashCents} creditCents={owed.creditCents} payLive={payLive} /> : null
+  if (payLive) {
     return (
       <PromoterShell current="/account" back={{ href: '/promoter', label: 'Account' }}>
         <section aria-label="Signed in" className="sc-card">
@@ -46,6 +55,7 @@ export default async function AccountPage() {
           <div className="mt-4"><SignOut /></div>
         </section>
         <ThisPhone push />
+        {del}
       </PromoterShell>
     )
   }
@@ -62,6 +72,7 @@ export default async function AccountPage() {
           </div>
         </section>
         <ThisPhone push={promoter} />
+        {del}
       </div>
     </AppShell>
   )

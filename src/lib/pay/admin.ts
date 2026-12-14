@@ -16,6 +16,8 @@ import {
   type PayoutRow, type PromoterRow,
 } from './data'
 
+import { isDeletedEmail } from '@/lib/account-deletion'
+
 type Db = SupabaseClient<any, any, any>
 
 export interface AdminLine {
@@ -79,7 +81,8 @@ export async function buildAdminWeek(db: Db, current: PaySettings, weekRaw?: str
     const carriedCents = row ? row.carried_in_cents : carried.get(p.id) ?? 0
     for (const h of week.held) held.push({ promoter: p, head: h })
     const active = week.heads > 0 || week.booths.length > 0 || carriedCents > 0 || !!row
-    if (!active || (!canEarn(p, settings) && !row)) continue
+    // A deleted account keeps what was approved; anything not yet approved is given up.
+    if (!active || ((!canEarn(p, settings) || isDeletedEmail(p.email)) && !row)) continue
     const choice = row ? row.pay_as : choices.get(p.id) ?? 'cash'
     const payout = payoutFor(week.totalCents, carriedCents, choice, settings)
     lines.push({

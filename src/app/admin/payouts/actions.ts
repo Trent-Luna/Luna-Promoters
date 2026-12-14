@@ -7,6 +7,7 @@ import { buildAdminWeek } from '@/lib/pay/admin'
 import { loadSettings } from '@/lib/pay/data'
 import { cleanMilestones, creditPoints, rowFromSettings, type PaySettings } from '@/lib/pay/logic'
 import { sendVipCredit, vipLinked } from '@/lib/pay/vip'
+import { sweepDeletedBankDetails } from '@/lib/account-deletion'
 
 /** Every action here is an admin's. The service-role client is only made after this passes. */
 async function admin() {
@@ -147,6 +148,8 @@ async function settleOne(db: ReturnType<typeof createServiceClient>, id: string,
   }
   // Cash, credit that isn't paid as points, or credit an admin issued by hand.
   await db.from('promoter_payouts').update({ status: 'paid', paid_at: now }).eq('id', id).eq('status', 'approved')
+  // Bank details kept for a deleted account go once nothing is owed to it.
+  if (p.pay_as === 'cash') await sweepDeletedBankDetails(db)
   return 'paid'
 }
 
@@ -187,6 +190,8 @@ export async function markCashPaid(formData: FormData) {
   const week = String(formData.get('week') || '')
   const { data } = await db.from('promoter_payouts').update({ status: 'paid', paid_at: new Date().toISOString() })
     .eq('week_start', week).eq('status', 'approved').eq('pay_as', 'cash').select('id')
+  // Bank details kept for deleted accounts go once nothing is owed to them.
+  await sweepDeletedBankDetails(db)
   revalidatePath('/admin/payouts'); revalidatePath('/promoter/earnings')
   back(week, `${(data ?? []).length} cash ${(data ?? []).length === 1 ? 'payout' : 'payouts'} marked as paid.`)
 }
