@@ -10,6 +10,8 @@ import { NativeApp, PhoneSettingsLink } from './native/NativeApp'
 import { getSession } from '@/lib/auth'
 import { hasBothSides } from '@/lib/side'
 import { displayFont } from '@/app/display-font'
+import { conciergeEnabled } from '@/lib/concierge/flag'
+import { withConciergeNav } from '@/lib/concierge/nav'
 
 export type { NavItem }
 
@@ -318,7 +320,8 @@ export function AppShell({
   // or the promoter portal. `nav === ADMIN_NAV` is an identity check on purpose —
   // see the note on ADMIN_NAV.
   if (nav === ADMIN_NAV || nav === VENUE_NAV) {
-    const groups = nav === ADMIN_NAV ? ADMIN_GROUPS : groupsFor(nav)
+    // Concierge joins the admin menu only while CONCIERGE_ENABLED is on; off, this is ADMIN_GROUPS itself.
+    const groups = nav === ADMIN_NAV ? withConciergeNav(ADMIN_GROUPS, conciergeEnabled()) : groupsFor(nav)
     return (
       <>
         {/* Inside the iPhone app only; nothing in a browser. */}

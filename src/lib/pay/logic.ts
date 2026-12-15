@@ -197,6 +197,8 @@ export function roleOf(p: Pick<PromoterInfo, 'category' | 'isStaff' | 'isHouse'>
 
 /** The house link never earns; the rest follow the "who earns" switches. */
 export function canEarn(p: Pick<PromoterInfo, 'category' | 'isStaff' | 'isHouse'>, s: PaySettings): boolean {
+  // A Luna Concierge earns points only (migration 0068), never cash or credit per head.
+  if (p.category === 'concierge') return false
   const r = roleOf(p)
   return r === 'house' ? false : s.earn[r]
 }

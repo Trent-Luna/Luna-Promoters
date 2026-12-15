@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { Logo } from '@/components/Logo'
+import { conciergeEnabled } from '@/lib/concierge/flag'
 
 interface Option {
   key: string
@@ -8,6 +9,22 @@ interface Option {
   href?: string
   comingSoon?: boolean
   icon: string
+  /** Gold border and a NEW badge (Luna Concierge only). */
+  isNew?: boolean
+}
+
+/** Luna Concierge, only while CONCIERGE_ENABLED is on (src/lib/concierge/flag.ts). */
+const CONCIERGE: Option = {
+  key: 'concierge', label: 'Luna Concierge', icon: '🛎️', isNew: true,
+  blurb: 'Hotel and short-stay concierges: get your own code, send guests our way and earn rewards.',
+  href: '/memberships/concierge',
+}
+
+/** The tiles to show: the usual list, plus Concierge before Staff when it is switched on. */
+export function membershipOptions(concierge: boolean): Option[] {
+  if (!concierge) return OPTIONS
+  const at = OPTIONS.findIndex(o => o.key === 'staff')
+  return at < 0 ? [...OPTIONS, CONCIERGE] : [...OPTIONS.slice(0, at), CONCIERGE, ...OPTIONS.slice(at)]
 }
 
 const OPTIONS: Option[] = [
@@ -47,16 +64,23 @@ export function MembershipLanding() {
 
       <section className="max-w-2xl mx-auto px-5 pb-16">
         <div className="grid sm:grid-cols-2 gap-4">
-          {OPTIONS.map(o => {
+          {membershipOptions(conciergeEnabled()).map(o => {
             const inner = (
-              <div className={`card p-6 h-full flex flex-col ${o.comingSoon ? 'opacity-60' : 'hover:border-white transition active:scale-[.99]'}`}>
+              <div className={`card p-6 h-full flex flex-col ${o.comingSoon ? 'opacity-60' : 'hover:border-white transition active:scale-[.99]'}`}
+                style={o.isNew ? { borderColor: 'rgba(212,162,76,.6)', boxShadow: '0 0 30px rgba(212,162,76,.10)' } : undefined}>
                 <div className="flex items-center justify-between">
                   <span className="text-3xl" aria-hidden>{o.icon}</span>
                   {o.comingSoon
                     ? <span className="pill bg-luna-border text-luna-muted">Coming soon</span>
                     : <span className="pill bg-white/10 text-white">Open →</span>}
                 </div>
-                <h2 className="text-xl font-bold mt-4">{o.label}</h2>
+                <h2 className="text-xl font-bold mt-4">
+                  {o.label}
+                  {o.isNew && (
+                    <span className="ml-2.5 align-middle rounded-full px-2 py-0.5 text-[11px] font-bold tracking-wide"
+                      style={{ background: '#d4a24c', color: '#09090b' }}>NEW</span>
+                  )}
+                </h2>
                 <p className="text-sm text-luna-muted mt-1 flex-1">{o.blurb}</p>
               </div>
             )
