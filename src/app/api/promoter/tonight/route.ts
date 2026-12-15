@@ -2,14 +2,15 @@ import { NextResponse } from 'next/server'
 import { getSession, hasRole } from '@/lib/auth'
 import { createServiceClient } from '@/lib/supabase/server'
 import { loadSettings } from '@/lib/pay/data'
-import { buildPromoterView, tonightJson } from '@/lib/pay/view'
+import { buildPromoterView, tonightWithBoard } from '@/lib/pay/view'
 
 export const dynamic = 'force-dynamic'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
- * Tonight's count for the live screen, asked for every 15 seconds.
+ * Tonight's count for the live screen, asked for every 15 seconds, with the
+ * leaderboards (first name and initial only, the same for every promoter).
  * A promoter gets their own and nobody else's: the id comes from their
  * session, never from the request. Only an admin may name a promoter (?as=).
  */
@@ -27,7 +28,7 @@ export async function GET(req: Request) {
   try {
     const view = await buildPromoterView(db, promoterId, pay.settings)
     if (!view) return NextResponse.json({ error: 'not_found' }, { status: 404 })
-    return NextResponse.json(tonightJson(view), { headers: { 'Cache-Control': 'no-store' } })
+    return NextResponse.json(await tonightWithBoard(db, view), { headers: { 'Cache-Control': 'no-store' } })
   } catch {
     return NextResponse.json({ error: 'unavailable' }, { status: 503 })
   }

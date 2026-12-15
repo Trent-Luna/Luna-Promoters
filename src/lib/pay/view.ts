@@ -4,11 +4,12 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
-  addDays, boothLine, canEarn, classifyNight, clockLabel, computeNight, computeWeek, creditPoints, creditValue, nightLabel, payoutFor,
-  shortName, tierFor, tonightBrisbane, weekStartOf,
+  addDays, boothLine, canEarn, clockLabel, computeNight, computeWeek, creditPoints, creditValue, nightLabel, payoutFor,
+  tonightBrisbane, weekStartOf,
   type BoothLine, type FeedRow, type Milestone, type NightResult, type PayAs, type PaySettings, type Payout, type TierDef,
   type TierName, type WeekResult,
 } from './logic'
+import { boardJson, buildBoards, type BoardJson, type BoardRow, type Boards } from './board'
 import {
   feedFrom, loadBooths, loadPromoters, loadCarried, loadChoices, loadFeed, loadPayouts, loadPromoter, loadSteps, weekSettings,
   type BoothsRead, type PayoutRow, type PromoterRow,
@@ -102,6 +103,8 @@ export interface TonightJson {
   weekCents: number
   weekCreditCents: number
   weekPoints: number | null
+  /** The leaderboards (tonightWithBoard). Null: they couldn't be read. Absent: not asked for. */
+  board?: BoardJson | null
   updatedAt: string
 }
 
@@ -163,39 +166,45 @@ export function tonightJson(v: PromoterView, now: Date = new Date()): TonightJso
   }
 }
 
-// ── The board: guests counted over the tier window ─────────────────────────
+// ── The boards: tonight's, and the tier window's ───────────────────────────
 
-export interface BoardRow { promoterId: string; name: string; count: number; tier: TierName; rank: number }
+export type { BoardRow } from './board'
+
+/** How long one read of the boards is shared. Every open Tonight screen asks every 15 seconds; they don't each need their own read. */
+const BOARDS_TTL_MS = 20_000
+let boardsMemo: { key: string; at: number; boards: Promise<Boards> } | null = null
 
 /**
- * Every earning promoter with a guest counted in the tier window, most first.
- * Names are first name and initial: a promoter sees the board, not who the
- * others are in full.
+ * Both leaderboards, from one read of every promoter's list over the tier
+ * window. Shared for 20 seconds within a server instance, so a busy night is
+ * one read every 20 seconds and not one per phone. A failed read is never
+ * kept: the next ask tries again.
  */
+export function loadBoards(db: Db, settings: PaySettings, steps: { name: TierName; min: number }[], today: string, now: number = Date.now()): Promise<Boards> {
+  const key = JSON.stringify([today, settings, steps])
+  if (boardsMemo && boardsMemo.key === key && now - boardsMemo.at < BOARDS_TTL_MS) return boardsMemo.boards
+  const boards = (async () => {
+    const promoters = await loadPromoters(db, today)
+    const people = new Map(promoters.map(p => [p.id, { mobile: p.mobile, email: p.email }]))
+    const rows = await loadFeed(db, { from: feedFrom(today, settings), to: today, people })
+    return buildBoards(promoters, rows, settings, steps, today)
+  })()
+  const memo = { key, at: now, boards }
+  boardsMemo = memo
+  boards.catch(() => { if (boardsMemo === memo) boardsMemo = null })
+  return boards
+}
+
+/** Every earning promoter with a guest counted in the tier window, most first. */
 export async function buildBoard(db: Db, settings: PaySettings, steps: { name: TierName; min: number }[], today: string): Promise<BoardRow[]> {
-  const promoters = await loadPromoters(db, today)
-  const byId = new Map(promoters.map(p => [p.id, p]))
-  const people = new Map(promoters.map(p => [p.id, { mobile: p.mobile, email: p.email }]))
-  const rows = await loadFeed(db, { from: feedFrom(today, settings), to: today, people })
-  const nights = new Map<string, FeedRow[]>()
-  for (const r of rows) {
-    const k = `${r.promoterId}|${r.night}`
-    const list = nights.get(k); if (list) list.push(r); else nights.set(k, [r])
-  }
-  const counts = new Map<string, number>()
-  for (const [k, list] of nights) {
-    const id = k.split('|')[0]
-    const n = classifyNight(list, settings).filter(h => h.counted).reduce((a, h) => a + h.row.people, 0)
-    if (n) counts.set(id, (counts.get(id) ?? 0) + n)
-  }
-  const out: BoardRow[] = []
-  for (const [id, count] of counts) {
-    const p = byId.get(id)
-    if (!p || !canEarn(p, settings)) continue
-    const [first, ...rest] = p.name.trim().split(/\s+/)
-    out.push({ promoterId: id, name: shortName(first, rest[rest.length - 1] ?? null), count, tier: tierFor(count + (p.bonusCheckIns ?? 0), steps, p.eliteOverride), rank: 0 })
-  }
-  out.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
-  out.forEach((r, i) => { r.rank = i > 0 && out[i - 1].count === r.count ? out[i - 1].rank : i + 1 })
-  return out
+  return (await loadBoards(db, settings, steps, today)).month
+}
+
+/**
+ * Tonight for the live screen, leaderboards included. `board` is null when
+ * the boards couldn't be read: the screen says so and the rest still shows.
+ */
+export async function tonightWithBoard(db: Db, v: PromoterView, now: Date = new Date()): Promise<TonightJson> {
+  const boards = await loadBoards(db, v.settings, v.steps, v.today).catch(() => null)
+  return { ...tonightJson(v, now), board: boards ? boardJson(boards, v.promoter.id, v.settings) : null }
 }
