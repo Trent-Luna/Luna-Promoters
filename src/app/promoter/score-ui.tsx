@@ -17,6 +17,10 @@ const ICONS: Record<string, ReactNode> = {
   earnings: <><circle cx="12" cy="12" r="9" /><path d="M12 6.5v11" /><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-2.8.8-2.8 2s1.1 1.7 2.8 2 2.8.9 2.8 2.1-1.2 1.9-2.8 1.9c-1.4 0-2.5-.5-3-1.5" /></>,
   share: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><path d="M14 14h3v3h-3zM18 18h3v3h-3z" /></>,
   back: <path d="M15 5l-7 7 7 7" />,
+  // The way into a row that opens: a past night on Guests.
+  next: <path d="M9 5l7 7-7 7" />,
+  // Leaves the app for another page: each club's What's On on Share.
+  out: <path d="M14 5h5v5M19 5l-8 8M17 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   // Two arrows, one each way: the admin/promoter switch.
   swap: <path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5" />,
