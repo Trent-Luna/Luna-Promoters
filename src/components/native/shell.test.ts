@@ -34,6 +34,9 @@ describe('the shell', () => {
     // Nobody outside Luna sees a build without a person deciding so.
     expect(yaml).toMatch(/submit_to_app_store: false/)
   })
+  it("answers export compliance in the build, so TestFlight doesn't stop at Missing Compliance", () => {
+    expect(script).toMatch(/^plist\["ITSAppUsesNonExemptEncryption"\] = False$/m)
+  })
   it('builds with a named Xcode, never whatever is latest', () => {
     // "latest" became 27.2 on 1 Dec 2026 and a Capacitor build failed to
     // archive on it. A named version only changes when someone changes it.

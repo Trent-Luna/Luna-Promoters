@@ -51,6 +51,12 @@ with open(PLIST, "rb") as f:
     plist = plistlib.load(f)
 
 plist["CFBundleDisplayName"] = app_name
+# Export compliance, answered in the build. The app has no encryption of its
+# own (only Apple's HTTPS), which is App Store Connect's "None of the
+# algorithms mentioned above", the same answer as Lunatix and Reservations.
+# Without this key every upload stops at "Missing Compliance" in TestFlight
+# until someone answers by hand.
+plist["ITSAppUsesNonExemptEncryption"] = False
 
 # Face ID. iOS ends the app at first use if this string is absent, and the
 # string is what the promoter reads in the prompt, so it says why.
@@ -92,7 +98,7 @@ plist["WKAppBoundDomains"] = sorted(domains)
 
 with open(PLIST, "wb") as f:
     plistlib.dump(plist, f)
-print("  Info.plist: display name, Face ID, camera, photos, save to photos, microphone, remote-notification, app-bound domains")
+print("  Info.plist: display name, export compliance, Face ID, camera, photos, save to photos, microphone, remote-notification, app-bound domains")
 
 # ── Entitlements ────────────────────────────────────────────────────────
 # WITHOUT THIS THE APP NEVER RECEIVES A NOTIFICATION. Capacitor ships no
