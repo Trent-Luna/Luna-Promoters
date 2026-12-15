@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
+import { getSession } from '@/lib/auth'
+import { hasBothSides } from '@/lib/side'
 import { money, type TierName } from '@/lib/pay/logic'
 import { NativeApp, PhoneSettingsLink } from '@/components/native/NativeApp'
 import { scoreBody, scoreDisplay } from './score-font'
@@ -36,8 +38,11 @@ const TABS = [
  * The promoter app's frame: a phone-width column, the tier chip up top, five
  * tabs along the bottom. A promoter lives in this on their phone at the door,
  * so the tabs stay put and everything is one thumb away.
+ *
+ * An admin on their own promoter screens gets a thin bar on top with the way
+ * back to the admin side (src/lib/side.ts). Promoters never see it.
  */
-export function PromoterShell({
+export async function PromoterShell({
   current, q = '', tier, rateCents, back, preview, children,
 }: {
   current: string
@@ -49,6 +54,11 @@ export function PromoterShell({
   preview?: string | null
   children: ReactNode
 }) {
+  // Cached per request (React cache), so this is the lookup the page already made.
+  // Both sides, not just "an admin": staff reach /account through this shell
+  // too, and an admin who isn't a promoter has no promoter side to be on.
+  const s = await getSession()
+  const adminToo = !preview && !!s && hasBothSides(s.roles, s.promoterId)
   return (
     <div className={`skin-score ${scoreDisplay.variable} ${scoreBody.variable} min-h-screen`}>
       {/* Inside the iPhone app only, and not while an admin is looking at somebody else's screens. */}
@@ -58,6 +68,15 @@ export function PromoterShell({
           <div className="flex items-center justify-between gap-3 px-5 py-2 text-[13px]" style={{ background: '#1d1d24' }}>
             <span>Viewing as <strong className="font-semibold">{preview}</strong>. Nothing here can be changed.</span>
             <Link href="/admin/payouts" className="sc-link shrink-0">Back to Payouts</Link>
+          </div>
+        )}
+        {adminToo && (
+          <div className="flex items-center justify-between gap-3 px-5 text-[13px]" style={{ background: '#1d1d24' }}>
+            <span className="sc-muted">You&apos;re on the promoter side</span>
+            {/* A plain link on purpose: a prefetching <Link> would run the switch without a tap. */}
+            <a href="/switch?to=admin" className="sc-link flex min-h-[44px] shrink-0 items-center gap-1.5 font-semibold no-underline">
+              <SwapIcon />Switch to admin
+            </a>
           </div>
         )}
         <header className="flex h-[60px] shrink-0 items-center justify-between gap-3 pl-5 pr-4">
@@ -99,6 +118,16 @@ export function PromoterShell({
         </div>
       </nav>
     </div>
+  )
+}
+
+/** Two arrows, one each way: the admin/promoter switch. */
+function SwapIcon() {
+  return (
+    <svg aria-hidden="true" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5" />
+    </svg>
   )
 }
 
