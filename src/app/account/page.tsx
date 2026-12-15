@@ -56,6 +56,7 @@ export default async function AccountPage() {
         </section>
         <ThisPhone push />
         {del}
+        <PrivacyLink />
       </PromoterShell>
     )
   }
@@ -73,7 +74,17 @@ export default async function AccountPage() {
         </section>
         <ThisPhone push={promoter} />
         {del}
+        <PrivacyLink />
       </div>
     </AppShell>
+  )
+}
+
+/** Apple 5.1.1(i): the privacy notice is linked from inside the app, here and on the sign-up form. */
+function PrivacyLink() {
+  return (
+    <p className="text-sm text-luna-muted">
+      <Link href="/privacy" className="underline hover:text-white">Privacy</Link>: what we collect, and how to delete your account.
+    </p>
   )
 }

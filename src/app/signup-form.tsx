@@ -172,7 +172,8 @@ export function PromoterSignupForm({
         )}
         <p className="sc-muted text-center text-[13px] leading-[18px]">
           By sending this you agree to the{' '}
-          <a href="/terms" target="_blank" className="underline" style={{ color: '#f4f4f0' }}>Terms and Conditions</a>.
+          <a href="/terms" target="_blank" className="underline" style={{ color: '#f4f4f0' }}>Terms and Conditions</a>. How we handle your
+          details: <a href="/privacy" target="_blank" className="underline" style={{ color: '#f4f4f0' }}>Privacy</a>.
         </p>
       </form>
     )
@@ -244,7 +245,7 @@ export function PromoterSignupForm({
       </div>
 
       <p className="text-xs text-luna-muted">
-        By submitting you agree to our <a href="/terms" target="_blank" className="underline hover:text-white">Terms &amp; Conditions</a>.
+        By submitting you agree to our <a href="/terms" target="_blank" className="underline hover:text-white">Terms &amp; Conditions</a>. See also our <a href="/privacy" target="_blank" className="underline hover:text-white">Privacy</a> notice.
       </p>
       {err && <p className="text-sm text-red-400">{err}</p>}
       <button className="btn-gold w-full btn-lg" disabled={loading || !allAgreed}>
