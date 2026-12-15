@@ -6,18 +6,11 @@ import { money, type TierName } from '@/lib/pay/logic'
 import { NativeApp, PhoneSettingsLink } from '@/components/native/NativeApp'
 import { scoreBody, scoreDisplay } from './score-font'
 import { ScoreIcon, TIER_DOT, tierWord } from './score-ui'
+import { PromoterTabBar } from './tab-bar'
 
 // SERVER ONLY from here on: the shell reads the session. A client component
 // takes the small pieces from './score-ui' instead (see the note there).
 export { Card, KV, ScoreIcon, TIER_DOT, tierWord } from './score-ui'
-
-const TABS = [
-  { href: '/promoter', label: 'Tonight', icon: 'tonight' },
-  { href: '/promoter/guests', label: 'Guests', icon: 'guests' },
-  { href: '/promoter/booths', label: 'Booths', icon: 'booths' },
-  { href: '/promoter/earnings', label: 'Earnings', icon: 'earnings' },
-  { href: '/promoter/share', label: 'Share', icon: 'share' },
-] as const
 
 /**
  * The promoter app's frame: a phone-width column, the tier chip up top, five
@@ -88,20 +81,7 @@ export async function PromoterShell({
           {!preview && current !== '/account' && <PhoneSettingsLink always className="sc-muted mx-auto mt-1 flex min-h-[44px] items-center px-3 text-[13px] no-underline" />}
         </main>
       </div>
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20" style={{ background: '#141418', borderTop: '1px solid var(--sc-line)' }}>
-        <div className="mx-auto grid h-[68px] w-full max-w-[520px] grid-cols-5" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-          {TABS.map(t => {
-            const on = t.href === current
-            return (
-              <Link key={t.href} href={`${t.href}${q}`} aria-current={on ? 'page' : undefined}
-                className="flex flex-col items-center justify-center gap-1 text-[12px] no-underline"
-                style={{ color: on ? 'var(--sc-lime)' : '#a6a6b0', fontWeight: on ? 600 : 500, letterSpacing: '0.02em' }}>
-                <ScoreIcon name={t.icon} /><span>{t.label}</span>
-              </Link>
-            )
-          })}
-        </div>
-      </nav>
+      <PromoterTabBar current={current} q={q} />
     </div>
   )
 }

@@ -7,6 +7,7 @@ import { safeNextPath } from '@/lib/safe-next'
 import Link from 'next/link'
 import { JoinFrame, JoinTop } from '@/components/join/chrome'
 import { applyPath, withPreview } from '@/lib/join'
+import { markUnlocked } from '@/components/native/BiometricLock'
 
 type Mode = 'signin' | 'signup' | 'reset'
 
@@ -57,6 +58,9 @@ export function LoginForm({ look, previewing = false }: {
         }
         throw error
       }
+      // A password just typed is proof enough: the iPhone app's Face ID lock
+      // does not ask again on the first screen. In a browser this does nothing.
+      markUnlocked()
       // Return to the intended destination (validated to an internal path — never
       // an open redirect). Defaults to the role-router at /dashboard.
       router.push(safeNextPath(params.get('next')))

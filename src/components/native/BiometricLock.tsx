@@ -14,13 +14,24 @@ import { useCallback, useEffect, useRef, useState } from "react";
  * OPT-IN, PER DEVICE. Off until someone turns it on. A shared phone belongs to
  * nobody's face, and the person holding it decides.
  *
- * Same component as Luna DJ, Atlas and Reservations (DJ-Rosters
- * src/components/BiometricLock.tsx); a fix found in one belongs in all.
+ * Same component as Atlas and Reservations (lunaos src/components/BiometricLock.tsx,
+ * luna-bookings-app1 src/components/admin/BiometricLock.tsx) and Luna DJ; a
+ * fix found in one belongs in all.
  *
  * WHEN IT ASKS. When the app opens, and when it comes back after more than
  * GRACE_MS in the background, not every time someone flicks to Messages and
  * back. The screen is covered the moment the app is backgrounded, so the iOS
  * app switcher shows a blank card rather than the list.
+ *
+ * ONCE PER VISIT, HOWEVER MANY TIMES THIS MOUNTS. Trent, 15 Dec 2026, in this
+ * app: "when switching between tabs, tonight, guests and booths etc it asks
+ * for face id again". It asked whenever it mounted, and it mounts on every
+ * screen: each promoter page draws its own PromoterShell, and with it its own
+ * lock, so every tab mounted a new one. So do the admin side's AppShell, any
+ * full page load (switching sides is one) and the first screen after a
+ * password sign-in. Atlas and Reservations had the same fault on 9 Dec 2026
+ * (lunaos #224, luna-bookings-app1 #327); this is their fix. What the phone
+ * has proved now belongs to the visit, not to the component: see LockVisit.
  *
  * Passcode is always allowed as the fallback (allowDeviceCredential): nobody
  * in gloves or a mask gets locked out of their own app.
@@ -151,6 +162,118 @@ export function removeQuietly(h: Handle | null | undefined): void {
     .catch(() => {});
 }
 
+/**
+ * What this visit to the app has proved: when the phone last unlocked it (with
+ * Face ID, its passcode, or a password sign-in), and when the app was last
+ * put in the background and has not come back.
+ *
+ * Kept for the page, and mirrored to sessionStorage so a full page load inside
+ * the app reads it back instead of asking again. sessionStorage belongs to the
+ * app's web view and starts empty each time the app is started, so a fresh
+ * start still asks. Coming back after more than GRACE_MS forgets the unlock,
+ * whichever screen, side or page load notices it.
+ */
+export interface LockVisit {
+  unlockedAt: number | null;
+  leftAt: number | null;
+}
+
+const VISIT_KEY = "luna-faceid-visit";
+let visit: LockVisit | null = null;
+
+/** Was the app left for longer than a flick to Messages and back? */
+export function awayTooLong(v: LockVisit, now: number): boolean {
+  return v.leftAt !== null && now - v.leftAt > GRACE_MS;
+}
+
+/** When the lock mounts: ask, unless this visit has unlocked and has not been away too long since. */
+export function needsUnlock(v: LockVisit, now: number): boolean {
+  return v.unlockedAt === null || awayTooLong(v, now);
+}
+
+/** This visit, from the page's own copy or, after a page load, from sessionStorage. */
+export function currentVisit(): LockVisit {
+  if (visit) return visit;
+  let stored: LockVisit = { unlockedAt: null, leftAt: null };
+  try {
+    const raw = window.sessionStorage.getItem(VISIT_KEY);
+    if (raw) {
+      const p = JSON.parse(raw) as Partial<LockVisit> | null;
+      stored = {
+        unlockedAt: typeof p?.unlockedAt === "number" ? p.unlockedAt : null,
+        leftAt: typeof p?.leftAt === "number" ? p.leftAt : null,
+      };
+    }
+  } catch {
+    // No storage, or nonsense in it: a visit that has proved nothing, which asks.
+  }
+  visit = stored;
+  return stored;
+}
+
+function keepVisit(next: LockVisit): void {
+  visit = next;
+  try {
+    window.sessionStorage.setItem(VISIT_KEY, JSON.stringify(next));
+  } catch {
+    // Kept for this page only. A page load then asks again, which is the safe side.
+  }
+}
+
+/**
+ * The phone has just proved who is holding it: Face ID, its passcode, or a
+ * password typed into the sign-in screen. Nothing asks again until the app
+ * has been away for more than GRACE_MS, or is started afresh. Inside the app
+ * only: a browser has no lock and is left with nothing in its storage.
+ */
+export function markUnlocked(now: number = Date.now()): void {
+  if (!capacitor()?.isNativePlatform?.()) return;
+  keepVisit({ unlockedAt: now, leftAt: null });
+}
+
+/** Back from a short trip. */
+function markBack(): void {
+  const v = currentVisit();
+  if (v.leftAt !== null) keepVisit({ ...v, leftAt: null });
+}
+
+/** Away too long, or never unlocked: this visit has to prove itself again. */
+function forgetUnlock(): void {
+  keepVisit({ unlockedAt: null, leftAt: null });
+}
+
+/**
+ * The lock has mounted. That is not the app opening: every tab, the other
+ * side and any page load land here too. "ask" only when this visit still has
+ * to prove itself; otherwise "show", and if the page is on screen the trip
+ * that a late page load never heard the end of is over.
+ */
+export function visitOnMount(now: number, onScreen: boolean): "ask" | "show" {
+  if (needsUnlock(currentVisit(), now)) {
+    forgetUnlock();
+    return "ask";
+  }
+  if (onScreen) markBack();
+  return "show";
+}
+
+/**
+ * The app went to the background ("cover" the screen and note the time) or
+ * came back: "ask" after more than GRACE_MS away, "show" after less.
+ */
+export function visitOnAppState(isActive: boolean, now: number): "cover" | "ask" | "show" {
+  if (!isActive) {
+    keepVisit({ ...currentVisit(), leftAt: now });
+    return "cover";
+  }
+  if (awayTooLong(currentVisit(), now)) {
+    forgetUnlock();
+    return "ask";
+  }
+  markBack();
+  return "show";
+}
+
 export function BiometricLock({ appName }: { appName: string }) {
   // "covered" hides the screen; "locked" additionally means it will not
   // uncover without Face ID. Covered without locked = a short trip away.
@@ -158,7 +281,6 @@ export function BiometricLock({ appName }: { appName: string }) {
   const [locked, setLocked] = useState(false);
   const [failed, setFailed] = useState(false);
   const busy = useRef(false);
-  const leftAt = useRef<number | null>(null);
   const enabled = useRef(false);
   const lockedRef = useRef(false);
   const lock = (v: boolean) => {
@@ -177,6 +299,7 @@ export function BiometricLock({ appName }: { appName: string }) {
         cancelTitle: "Cancel",
         allowDeviceCredential: true,
       });
+      markUnlocked();
       lock(false);
       setCovered(false);
     } catch {
@@ -196,9 +319,11 @@ export function BiometricLock({ appName }: { appName: string }) {
     let handle: Handle | null = null;
     let alive = true;
 
-    const refresh = async (lockNow: boolean) => {
+    const refresh = async (mounting: boolean) => {
       enabled.current = (await isOn(prefs)) && (await canLock(bio));
-      if (alive && enabled.current && lockNow) {
+      if (!alive || !enabled.current || !mounting) return;
+      // Once per visit, not once per mount: see ONCE PER VISIT above.
+      if (visitOnMount(Date.now(), document.visibilityState !== "hidden") === "ask") {
         setCovered(true);
         lock(true);
         unlock();
@@ -216,14 +341,13 @@ export function BiometricLock({ appName }: { appName: string }) {
       void listenFor(() =>
         app.addListener("appStateChange", ({ isActive }) => {
           if (!enabled.current || busy.current) return;
-          if (!isActive) {
-            leftAt.current = Date.now();
+          const next = visitOnAppState(isActive, Date.now());
+          if (next === "cover") {
             setCovered(true);
-            return;
-          }
-          const away = leftAt.current ? Date.now() - leftAt.current : 0;
-          leftAt.current = null;
-          if (away > GRACE_MS) {
+          } else if (next === "ask") {
+            // Covered already if this page saw the app leave; a page that
+            // loaded while it was away did not.
+            setCovered(true);
             lock(true);
             unlock();
           } else if (!lockedRef.current) {
@@ -296,6 +420,9 @@ export async function setFaceId(appName: string, on: boolean): Promise<boolean> 
       cancelTitle: "Cancel",
       allowDeviceCredential: true,
     });
+    // That was the face, so a lock just turned on has nothing left to ask
+    // this visit: without this, the next screen to mount it would.
+    markUnlocked();
     await prefs.set({ key: FACE_ID_KEY, value: on ? "on" : "off" });
     window.dispatchEvent(new Event(CHANGE_EVENT));
     return true;
