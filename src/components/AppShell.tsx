@@ -8,6 +8,7 @@ import { ADMIN_NAV, ADMIN_GROUPS, fullSize, groupsFor, groupLabelFor, sectionFor
 import { PROMOTER_NAV, VENUE_NAV, roleLabel } from './nav'
 import { NativeApp, PhoneSettingsLink } from './native/NativeApp'
 import { getSession } from '@/lib/auth'
+import { hasBothSides } from '@/lib/side'
 import { displayFont } from '@/app/display-font'
 
 export type { NavItem }
@@ -33,6 +34,22 @@ function AtlasLink({ className = '' }: { className?: string }) {
       title="Back to Luna Atlas"
     >
       <Icon name="back" size={14} /> Back to Atlas
+    </a>
+  )
+}
+
+/**
+ * To the promoter side, for an admin who is also a promoter (src/lib/side.ts).
+ * A plain <a>, never <Link>: /switch remembers the side, and a prefetch would
+ * do that without a tap.
+ */
+function PromoterSideLink({ className = '' }: { className?: string }) {
+  return (
+    <a
+      href="/switch?to=promoter"
+      className={`inline-flex items-center gap-1.5 rounded-lg border border-luna-border px-2.5 py-1.5 text-sm text-luna-muted hover:text-white hover:border-white/30 transition ${className}`}
+    >
+      <Icon name="swap" size={14} /> Promoter side
     </a>
   )
 }
@@ -138,6 +155,8 @@ async function SidebarShell({
 }) {
   const s = await getSession()
   const isAdmin = !!s?.roles.includes('admin')
+  // An admin who is also a promoter can switch to their own promoter screens.
+  const bothSides = nav === ADMIN_NAV && !!s && hasBothSides(s.roles, s.promoterId)
   const name = s?.fullName || s?.email?.split('@')[0] || 'Signed in'
   const eyebrowText = eyebrow ?? (nav === ADMIN_NAV ? groupLabelFor(current) : undefined)
 
@@ -152,8 +171,9 @@ async function SidebarShell({
           <div className="eyebrow mt-1.5">Promoters</div>
         </div>
 
-        <div className="px-3 pb-3">
+        <div className="px-3 pb-3 space-y-2">
           <AtlasLink className="w-full justify-start" />
+          {bothSides && <PromoterSideLink className="w-full justify-start" />}
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 pb-4 space-y-5">
@@ -187,6 +207,17 @@ async function SidebarShell({
             <div className="lg:hidden"><SignOut /></div>
           </div>
         </header>
+
+        {/* ---------- phones: the switch to the promoter side, the same bar the promoter side has ---------- */}
+        {bothSides && (
+          <div className="lg:hidden flex items-center justify-between gap-3 border-b border-white/[0.07] px-4 text-sm">
+            <span className="text-luna-muted">You&apos;re on the admin side</span>
+            {/* A plain link on purpose: a prefetching <Link> would run the switch without a tap. */}
+            <a href="/switch?to=promoter" className="inline-flex min-h-[44px] items-center gap-1.5 font-medium text-luna-text hover:text-luna-gold">
+              <Icon name="swap" size={16} className="text-luna-muted" /> Switch to promoter side
+            </a>
+          </div>
+        )}
 
         {/* ---------- mobile nav: a native disclosure, no hydration needed ---------- */}
         <details className="lg:hidden border-b border-white/[0.07] group">

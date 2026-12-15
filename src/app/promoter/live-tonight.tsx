@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { money, pointsLabel } from '@/lib/pay/logic'
 import type { TonightJson } from '@/lib/pay/view'
-import { Card, KV, ScoreIcon, tierWord } from './shell'
+import { Card, KV, ScoreIcon, tierWord } from './score-ui'
 
 const EVERY_MS = 15_000
 
