@@ -26,6 +26,31 @@ In a browser none of this shows: every piece looks for the app's bridge and stop
 
 The door sends nothing extra until the Apple keys are in Vercel, and the server treats a missing table as "no phones". Nothing here can fail a check-in.
 
+## Offers from Luna (notifications Trent sends)
+
+Trent, 15 Dec 2026: "build out push notifications in the Luna promoter app so I can sent them incentives".
+
+**Admin > People > Notifications** (`/admin/notifications`, admins only). Write a title (50 characters) and a message (170), choose who gets it, and send:
+
+- **Who:** everyone (staff links left out unless ticked), one or more tiers, promoters who have had a guest on the list at a club in the last 30 days, or people picked by name. Only promoters with a login are ever addressed.
+- **Send a test to my phone** goes to the admin's own promoter login and nobody else, and stays out of the history.
+- The page shows how many promoters and how many phones before Send, asks once more, and the server works the list out again when Send is pressed. If the list changed in between, nothing goes and the page says so. A second press of Send is the same message and goes out once (the message's id is made by the page).
+- **Sent** lists what went out, to whom, and how many phones were reached.
+
+**What a promoter gets.** The message sits on their Tonight tab ("From Luna") for 1, 3 or 7 days, whoever they are. It is also sent to their phone as a notification, but only if they have switched **Offers from Luna** on.
+
+**Why it is opt-in.** Apple allows a promotional notification only to somebody who opted in through words shown in the app, and who can opt out in the app (App Review 4.5.4). So Offers from Luna is its own switch, apart from "a guest of yours is in", and it starts off:
+
+- Inside the iPhone app, a promoter who has not answered yet sees one card on the Tonight tab: what offers are, Turn on, No thanks. Either answer puts it away for good.
+- The switch lives afterwards on the Account page, under This phone.
+- In a browser there is no phone to notify, so nothing is asked.
+
+**Pieces.** `src/lib/push/offers-logic.ts` (who it goes to, the limits, the words: pure and tested), `src/lib/push/offers.ts` (reading and sending), `src/app/admin/notifications/` (the page, its form, its action), `src/app/promoter/offers.tsx` and `offers-actions.ts` (the Tonight card, the promoter's own switch), `src/components/native/offers-setting.tsx` (the ask and the Account switch), `supabase/migrations/0067_promoter_offers.sql` (three tables, server only, **not applied by the build**).
+
+**Until it is set up.** Without migration 0067 the Notifications page says so and sends nothing, and the promoter screens are as they were. Without `APNS_PRIVATE_KEY` in Vercel a message still goes on the Tonight tab and no phone is notified; the page says that too.
+
+**Not verified.** No offer has been delivered to a real iPhone: that needs the migration applied, the key in Vercel and a phone with Offers from Luna on. The first one to send is the test to your own phone.
+
 ## Files
 
 - `capacitor.config.ts`: the shell.

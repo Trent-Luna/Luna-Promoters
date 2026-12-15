@@ -87,6 +87,8 @@ export interface ApnsAlert {
   threadId?: string;
   /** The number on the app icon. Omit to leave it alone. */
   badge?: number;
+  /** How long Apple keeps trying a phone that is off. Two hours unless said. */
+  ttlSeconds?: number;
 }
 
 /**
@@ -143,8 +145,9 @@ export async function sendApns(
               // is never time-sensitive in Apple's sense, which would let it
               // through a Focus mode, because none of these is worth that.
               "apns-priority": "10",
-              // Two hours. "Sam is in" is news tonight and noise tomorrow.
-              "apns-expiration": String(Math.floor(Date.now() / 1000) + 60 * 60 * 2),
+              // Two hours unless said. "Sam is in" is news tonight and noise
+              // tomorrow; an offer from Luna (offers.ts) asks for a day.
+              "apns-expiration": String(Math.floor(Date.now() / 1000) + (alert.ttlSeconds ?? 60 * 60 * 2)),
               "content-type": "application/json",
               "content-length": Buffer.byteLength(payload),
             });
