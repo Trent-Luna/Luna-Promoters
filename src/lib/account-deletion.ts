@@ -136,6 +136,8 @@ export async function deletePromoterAccount(db: Db, login: LoginCloser, o: { pro
   if (error) return { ok: false, reason: 'details_failed' }
 
   await quiet(() => db.from('promoter_push_devices').delete().eq('promoter_id', o.promoterId))
+  await quiet(() => db.from('promoter_offer_prefs').delete().eq('promoter_id', o.promoterId))
+  await quiet(() => db.from('promoter_message_recipients').delete().eq('promoter_id', o.promoterId))
   await quiet(() => db.from('promoter_pay_choices').delete().eq('promoter_id', o.promoterId))
   await quiet(() => db.from('admin_notes').delete().eq('promoter_id', o.promoterId))
   if (!keptBank) await quiet(() => db.from('promoter_pay_details').delete().eq('promoter_id', o.promoterId))

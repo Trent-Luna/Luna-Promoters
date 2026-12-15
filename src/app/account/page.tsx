@@ -9,6 +9,7 @@ import { ThisPhone } from '@/components/native/this-phone'
 import { SignOut } from '@/components/SignOut'
 import { PromoterShell } from '@/app/promoter/shell'
 import { deletionReady, loadOutstanding } from '@/lib/account-deletion'
+import { loadOfferPref } from '@/lib/push/offers'
 import { DeleteAccountCard } from './delete-card'
 
 export const dynamic = 'force-dynamic'
@@ -45,6 +46,9 @@ export default async function AccountPage() {
   const canDelete = db ? await deletionReady(db) : false
   const owed = db && canDelete ? await loadOutstanding(db, s.promoterId!) : { cashCents: 0, creditCents: 0 }
   const payLive = !!pay?.ready && pay.settings.live
+  // A promoter's own answer to Offers from Luna: anybody with a promoter login, staff who have one included.
+  // Null until the offers tables are there.
+  const offers = promoter ? await loadOfferPref(db ?? createServiceClient(), s.promoterId!) : null
   const del = canDelete ? <DeleteAccountCard cashCents={owed.cashCents} creditCents={owed.creditCents} payLive={payLive} /> : null
   if (payLive) {
     return (
@@ -54,7 +58,7 @@ export default async function AccountPage() {
           {who}
           <div className="mt-4"><SignOut /></div>
         </section>
-        <ThisPhone push />
+        <ThisPhone push offers={offers} />
         {del}
         <PrivacyLink />
       </PromoterShell>
@@ -72,7 +76,7 @@ export default async function AccountPage() {
             <SignOut />
           </div>
         </section>
-        <ThisPhone push={promoter} />
+        <ThisPhone push={promoter} offers={offers} />
         {del}
         <PrivacyLink />
       </div>

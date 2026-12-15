@@ -30,6 +30,7 @@ export const PRIVACY_SECTIONS: { h: string; p: string[] }[] = [
   { h: 'How we use it', p: [
     'To review your application, run your account and your guest lists, check guests in at the door, work out your tier and earnings, and pay you.',
     'To contact you about your account, your nights and your pay, and, if you agreed when you applied, about promoter opportunities.',
+    'If you switch on Offers from Luna in the iPhone app, to send offers and incentives to your phone as notifications. They stay off unless you switch them on, and you can switch them off again under Account.',
     'To stop duplicate or fake sign-ups, keep the app secure, and keep the records the law requires for payments.',
   ] },
   { h: 'Who sees it', p: [
