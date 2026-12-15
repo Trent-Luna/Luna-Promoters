@@ -41,6 +41,12 @@ ENT_SRC= "native/ios/App.entitlements"
 ENT_DST= "ios/App/App/App.entitlements"
 ICON_SRC = "native/ios/AppIcon-512@2x.png"
 ICON_DST = "ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png"
+SPLASH_SRC = "native/ios/Splash-2732.png"
+SPLASH_DIR = "ios/App/App/Assets.xcassets/Splash.imageset"
+# The three files Capacitor's template names in Splash.imageset/Contents.json
+# (1x, 2x and 3x of one 2732 square). The launch screen fills the phone with
+# it, cropping the sides, so the mark sits in the middle third.
+SPLASH_FILES = ("splash-2732x2732.png", "splash-2732x2732-1.png", "splash-2732x2732-2.png")
 
 for p in (PLIST, PBX):
     if not os.path.exists(p):
@@ -51,6 +57,12 @@ with open(PLIST, "rb") as f:
     plist = plistlib.load(f)
 
 plist["CFBundleDisplayName"] = app_name
+# Export compliance, answered in the build. The app has no encryption of its
+# own (only Apple's HTTPS), which is App Store Connect's "None of the
+# algorithms mentioned above", the same answer as Lunatix and Reservations.
+# Without this key every upload stops at "Missing Compliance" in TestFlight
+# until someone answers by hand.
+plist["ITSAppUsesNonExemptEncryption"] = False
 
 # Face ID. iOS ends the app at first use if this string is absent, and the
 # string is what the promoter reads in the prompt, so it says why.
@@ -92,7 +104,7 @@ plist["WKAppBoundDomains"] = sorted(domains)
 
 with open(PLIST, "wb") as f:
     plistlib.dump(plist, f)
-print("  Info.plist: display name, Face ID, camera, photos, save to photos, microphone, remote-notification, app-bound domains")
+print("  Info.plist: display name, export compliance, Face ID, camera, photos, save to photos, microphone, remote-notification, app-bound domains")
 
 # ── Entitlements ────────────────────────────────────────────────────────
 # WITHOUT THIS THE APP NEVER RECEIVES A NOTIFICATION. Capacitor ships no
@@ -171,6 +183,19 @@ if not os.path.exists(ICON_SRC):
 os.makedirs(os.path.dirname(ICON_DST), exist_ok=True)
 shutil.copyfile(ICON_SRC, ICON_DST)
 print("  Icon: Luna Promoters mark copied over the Capacitor placeholder")
+
+# ── Splash ──────────────────────────────────────────────────────────────
+# Capacitor's placeholder splash is its blue logo on white: the first thing a
+# promoter would see on opening the app (Trent, 15 Dec 2026: "can we add a
+# startup splash page before the sign in page?"). The splash plugin keeps the
+# same picture up while the site loads (capacitor.config.ts, SplashScreen).
+if not os.path.exists(SPLASH_SRC):
+    sys.exit(f"✗ {SPLASH_SRC} missing — the app would open on Capacitor's logo.")
+if not os.path.isdir(SPLASH_DIR):
+    sys.exit(f"✗ {SPLASH_DIR} missing — Capacitor's template has changed; check the launch screen.")
+for name in SPLASH_FILES:
+    shutil.copyfile(SPLASH_SRC, os.path.join(SPLASH_DIR, name))
+print("  Splash: Luna Promoters splash copied over the Capacitor placeholder")
 
 # ── Bundle identifier ───────────────────────────────────────────────────
 # Belt and braces: Capacitor sets this from appId, but a mismatch here is a
