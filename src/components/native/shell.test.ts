@@ -46,6 +46,37 @@ describe('the shell', () => {
   })
 })
 
+// The chunk types in a PNG, in order: IHDR first, then e.g. tRNS, IDAT, IEND.
+function pngChunkTypes(png: Buffer): string[] {
+  const types: string[] = []
+  for (let at = 8; at + 8 <= png.length; ) {
+    const length = png.readUInt32BE(at)
+    types.push(png.subarray(at + 4, at + 8).toString('latin1'))
+    at += 12 + length
+  }
+  return types
+}
+
+describe('the app icon', () => {
+  // App Store Connect turns a build away when its icon has any transparency
+  // (ITMS-90717), and only says so after a whole build and upload. A PNG of
+  // colour type 2 (RGB) has no alpha channel, and without a tRNS chunk no
+  // colour in it is see-through either.
+  it('is a 1024 square with nothing see-through, as the App Store asks', () => {
+    const png = fs.readFileSync(path.join(root, 'native/ios/AppIcon-512@2x.png'))
+    expect(png.subarray(1, 4).toString('latin1')).toBe('PNG')
+    expect(png.readUInt32BE(16)).toBe(1024)
+    expect(png.readUInt32BE(20)).toBe(1024)
+    expect(png[24]).toBe(8)
+    expect(png[25]).toBe(2)
+    expect(pngChunkTypes(png)).not.toContain('tRNS')
+  })
+  it("goes over Capacitor's placeholder icon on every build", () => {
+    expect(script).toMatch(/ICON_SRC = "native\/ios\/AppIcon-512@2x\.png"/)
+    expect(script).toMatch(/AppIcon\.appiconset\/AppIcon-512@2x\.png/)
+  })
+})
+
 describe('the opening splash', () => {
   it('is a 2732 square, the size the launch screen expects', () => {
     const png = fs.readFileSync(path.join(root, 'native/ios/Splash-2732.png'))
