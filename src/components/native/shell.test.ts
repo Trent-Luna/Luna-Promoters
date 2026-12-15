@@ -34,6 +34,13 @@ describe('the shell', () => {
     // Nobody outside Luna sees a build without a person deciding so.
     expect(yaml).toMatch(/submit_to_app_store: false/)
   })
+  it('builds with a named Xcode, never whatever is latest', () => {
+    // "latest" became 27.2 on 1 Dec 2026 and a Capacitor build failed to
+    // archive on it. A named version only changes when someone changes it.
+    const yaml = read('codemagic.yaml')
+    expect(yaml).toMatch(/^\s*xcode: 26\.6\s*$/m)
+    expect(yaml).not.toMatch(/^\s*xcode: latest\s*$/m)
+  })
 })
 
 describe('iOS purpose strings', () => {

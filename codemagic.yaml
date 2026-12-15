@@ -21,7 +21,12 @@
 
 definitions:
   env_versions: &env_versions
-    xcode: latest
+    # Named, never "latest". On 1 Dec 2026 Codemagic's "latest" moved from
+    # 26.6 to 27.2 and the Lunatix build failed to archive in eleven seconds
+    # (Reservations e6de327). Luna Reservations, Lunatix and Luna Atlas all
+    # build on 26.6; this app's first build would have hit the same wall.
+    # Apple wants Xcode 27 from April 2027: move every Luna app together then.
+    xcode: 26.6
     cocoapods: default
     node: 22
 
