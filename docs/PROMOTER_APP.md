@@ -31,7 +31,7 @@ The door sends nothing extra until the Apple keys are in Vercel, and the server 
 - `capacitor.config.ts`: the shell.
 - `scripts/ios-prepare.sh`: generates the iOS project on each build and applies what Capacitor does not: purpose strings, export compliance, the push entitlement, the two AppDelegate methods that hand Apple's token to the app, the icon and the splash.
 - `codemagic.yaml`: builds and sends to TestFlight. Never submits to the App Store by itself. Xcode is named (26.6), never "latest".
-- `native/ios/AppIcon-512@2x.png`: the icon, a first version for Trent to react to.
+- `native/ios/AppIcon-512@2x.png`: the icon Trent picked on 15 Dec 2026 (option C of three on the design canvas): LUNA in white, the green pulse under it, PROMOTERS in green, on black. 1024 square and nothing see-through, or App Store Connect turns the build away; the shell test checks both.
 - `native/ios/Splash-2732.png`: the opening splash (Trent, 15 Dec 2026: "a startup splash page before the sign in page"). Black, the green mark, LUNA PROMOTERS. The splash plugin keeps it up for 1.2 seconds while the site loads, and the app's background is the same black, so there is no white flash before Sign in.
 - `src/components/native/`: the lock, the set-up sheet, phone registration.
 - `src/lib/push/`, `src/app/api/push/`: notifications.
