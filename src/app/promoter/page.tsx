@@ -1,6 +1,6 @@
 import { AppShell } from '@/components/AppShell'
 import { PROMOTER_NAV } from '@/components/nav'
-import { buildPromoterView, tonightJson } from '@/lib/pay/view'
+import { buildPromoterView, tonightWithBoard } from '@/lib/pay/view'
 import { loadOfferPref, loadOffersFor } from '@/lib/push/offers'
 import { OffersAsk } from '@/components/native/offers-setting'
 import { LegacyDashboard } from './legacy-dashboard'
@@ -29,13 +29,15 @@ export default async function PromoterHome({ searchParams }: { searchParams?: { 
     )
   }
   // What Luna has sent this promoter (Admin > Notifications), and whether they have been asked about offers yet.
-  const [offers, pref] = await Promise.all([loadOffersFor(v.db, view.promoter.id), loadOfferPref(v.db, view.promoter.id)])
+  const [offers, pref, first] = await Promise.all([
+    loadOffersFor(v.db, view.promoter.id), loadOfferPref(v.db, view.promoter.id), tonightWithBoard(v.db, view),
+  ])
   return (
     <PromoterShell current="/promoter" q={v.q} tier={view.tonight.tier} rateCents={view.earns ? view.tonight.rateCents : 0}
       preview={v.preview ? view.promoter.name : null}>
       <OfferCards offers={offers} />
       {!v.preview && pref && !pref.answered && <OffersAsk />}
-      <LiveTonight first={tonightJson(view)} q={v.q} />
+      <LiveTonight first={first} q={v.q} />
     </PromoterShell>
   )
 }

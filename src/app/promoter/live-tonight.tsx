@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { money, pointsLabel } from '@/lib/pay/logic'
 import type { TonightJson } from '@/lib/pay/view'
+import { LeaderBoard } from './board'
 import { Card, KV, ScoreIcon, tierWord } from './score-ui'
 
 const EVERY_MS = 15_000
@@ -96,6 +97,8 @@ export function LiveTonight({ first, q }: { first: TonightJson; q: string }) {
           </div>
         </section>
       )}
+
+      {t.board !== undefined && <LeaderBoard board={t.board} q={q} />}
 
       {t.earns && t.lines.length > 0 && (
         <Card label="How tonight adds up">
