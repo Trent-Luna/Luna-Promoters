@@ -16,6 +16,8 @@ const ICONS: Record<string, ReactNode> = {
   booths: <><path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3" /><path d="M2 13a2 2 0 0 1 4 0v2h12v-2a2 2 0 0 1 4 0v5H2z" /><path d="M5 18v2M19 18v2" /></>,
   earnings: <><circle cx="12" cy="12" r="9" /><path d="M12 6.5v11" /><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-2.8.8-2.8 2s1.1 1.7 2.8 2 2.8.9 2.8 2.1-1.2 1.9-2.8 1.9c-1.4 0-2.5-.5-3-1.5" /></>,
   share: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><path d="M14 14h3v3h-3zM18 18h3v3h-3z" /></>,
+  // A calendar page with a star: the What's On tab.
+  whatson: <><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M3.5 9.5h17M8 3v4M16 3v4" /><path d="M12 12.2l1.1 2.2 2.4.35-1.75 1.7.42 2.4L12 17.7l-2.17 1.15.42-2.4-1.75-1.7 2.4-.35z" /></>,
   back: <path d="M15 5l-7 7 7 7" />,
   // The way into a row that opens: a past night on Guests.
   next: <path d="M9 5l7 7-7 7" />,

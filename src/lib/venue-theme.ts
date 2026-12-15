@@ -129,15 +129,6 @@ export function themeFor(slug: string | null | undefined): VenueTheme | null {
   return (slug && THEMES[slug]) || null
 }
 
-/**
- * A venue's What's On page, the same page as the link in its Instagram bio
- * (reservations.lunagroup.com.au/on/<onKey>). Null for a venue without one.
- */
-export function whatsOnUrl(slug: string | null | undefined): string | null {
-  const t = themeFor(slug)
-  return t ? `${RESERVATIONS}/on/${t.onKey}` : null
-}
-
 // ── colour helpers ───────────────────────────────────────────────────────────
 function hex(h: string): [number, number, number] {
   const n = parseInt(h.slice(1), 16)
