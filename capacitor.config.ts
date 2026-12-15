@@ -29,6 +29,9 @@ const config: CapacitorConfig = {
   webDir: 'native/public',
   // Lets the site tell the app from a browser when it needs to.
   appendUserAgent: 'LunaPromotersApp/1',
+  // Black behind the page while it loads, so opening the app goes from the
+  // splash to the first screen without a white flash in between.
+  backgroundColor: '#0a0a0c',
   server: {
     url: 'https://promoter.lunagroup.com.au/dashboard',
     cleartext: false,
@@ -42,6 +45,17 @@ const config: CapacitorConfig = {
     limitsNavigationsToAppBoundDomains: true,
   },
   plugins: {
+    // The opening splash (native/ios/Splash-2732.png, copied in by
+    // scripts/ios-prepare.sh): up for 1.2 seconds while the site loads behind
+    // it, then a quick fade into Sign in, or Tonight for someone signed in.
+    // It hides itself, so nothing on the website has to remember to.
+    SplashScreen: {
+      launchShowDuration: 1200,
+      launchAutoHide: true,
+      launchFadeOutDuration: 250,
+      backgroundColor: '#0a0a0c',
+      showSpinner: false,
+    },
     PushNotifications: {
       presentationOptions: ['badge', 'sound', 'alert'],
     },

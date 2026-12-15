@@ -46,6 +46,34 @@ describe('the shell', () => {
   })
 })
 
+describe('the opening splash', () => {
+  it('is a 2732 square, the size the launch screen expects', () => {
+    const png = fs.readFileSync(path.join(root, 'native/ios/Splash-2732.png'))
+    expect(png.subarray(1, 4).toString('latin1')).toBe('PNG')
+    expect(png.readUInt32BE(16)).toBe(2732)
+    expect(png.readUInt32BE(20)).toBe(2732)
+  })
+  it("replaces every one of Capacitor's placeholder splash files", () => {
+    for (const f of ['splash-2732x2732.png', 'splash-2732x2732-1.png', 'splash-2732x2732-2.png']) {
+      expect(script).toContain(`"${f}"`)
+    }
+    expect(script).toMatch(/SPLASH_SRC = "native\/ios\/Splash-2732\.png"/)
+  })
+  it('stays up while the site loads, hides itself, and never flashes white after', () => {
+    const s = config.plugins?.SplashScreen as Record<string, unknown> | undefined
+    expect(s?.launchAutoHide).toBe(true)
+    expect(s?.launchShowDuration).toBeGreaterThanOrEqual(500)
+    expect(s?.launchShowDuration).toBeLessThanOrEqual(3000)
+    expect(s?.showSpinner).toBe(false)
+    expect(s?.backgroundColor).toBe('#0a0a0c')
+    expect(config.backgroundColor).toBe('#0a0a0c')
+  })
+  it('has the plugin installed, so the setting above does something', () => {
+    const pkg = JSON.parse(read('package.json')) as { devDependencies?: Record<string, string> }
+    expect(pkg.devDependencies?.['@capacitor/splash-screen']).toMatch(/^\^?7\./)
+  })
+})
+
 describe('iOS purpose strings', () => {
   for (const key of [
     'NSFaceIDUsageDescription',
