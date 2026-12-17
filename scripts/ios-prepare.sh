@@ -24,7 +24,9 @@ command -v python3 >/dev/null || { echo "✗ python3 is required" >&2; exit 1; }
 echo "→ Capacitor: $APP_NAME ($BUNDLE_ID)"
 
 if [ ! -d "ios" ]; then
-  npx --yes cap add ios
+  # CocoaPods, not Swift Package Manager: Capacitor 8 defaults to SPM, but
+  # codemagic.yaml runs `pod install` and builds App.xcworkspace.
+  npx --yes cap add ios --packagemanager CocoaPods
 else
   echo "  ios/ already present, syncing only"
 fi

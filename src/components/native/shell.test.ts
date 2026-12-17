@@ -38,11 +38,30 @@ describe('the shell', () => {
     expect(script).toMatch(/^plist\["ITSAppUsesNonExemptEncryption"\] = False$/m)
   })
   it('builds with a named Xcode, never whatever is latest', () => {
-    // "latest" became 27.2 on 1 Dec 2026 and a Capacitor build failed to
-    // archive on it. A named version only changes when someone changes it.
+    // A named version only changes when someone changes it. 27.2 is the
+    // first with iPhone Duo's SDK; built with 26.x the app is shown at
+    // ordinary iPhone size in the middle of the Duo's open display.
     const yaml = read('codemagic.yaml')
-    expect(yaml).toMatch(/^\s*xcode: 26\.6\s*$/m)
+    expect(yaml).toMatch(/^\s*xcode: 27\.2\s*$/m)
     expect(yaml).not.toMatch(/^\s*xcode: latest\s*$/m)
+  })
+  it('uses a Capacitor that generates scenes, which the iOS 27 SDK requires', () => {
+    // A Capacitor 7 shell failed to archive in eleven seconds under Xcode
+    // 27.2 (Lunatix, 1 Dec 2026). Capacitor 8.5 adopted the UIScene lifecycle.
+    const pkg = JSON.parse(read('package.json')) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> }
+    const all = { ...pkg.dependencies, ...pkg.devDependencies }
+    const [major, minor] = (all['@capacitor/ios'] ?? '').replace(/^[\^~]/, '').split('.').map(Number)
+    expect(major > 8 || (major === 8 && minor >= 5)).toBe(true)
+    // Every Capacitor package on the same major, or cap sync mixes bridges.
+    for (const [name, range] of Object.entries(all)) {
+      if (name.startsWith('@capacitor/')) expect(range.replace(/^[\^~]/, '').split('.')[0], name).toBe(String(major))
+    }
+  })
+  it('generates a CocoaPods project, because the build runs pod install', () => {
+    // Capacitor 8 defaults to Swift Package Manager, which makes no Podfile
+    // and no App.xcworkspace for codemagic.yaml to build.
+    expect(read('scripts/ios-prepare.sh')).toMatch(/cap add ios --packagemanager CocoaPods/)
+    expect(read('codemagic.yaml')).toMatch(/pod install/)
   })
 })
 
@@ -101,7 +120,7 @@ describe('the opening splash', () => {
   })
   it('has the plugin installed, so the setting above does something', () => {
     const pkg = JSON.parse(read('package.json')) as { devDependencies?: Record<string, string> }
-    expect(pkg.devDependencies?.['@capacitor/splash-screen']).toMatch(/^\^?7\./)
+    expect(pkg.devDependencies?.['@capacitor/splash-screen']).toMatch(/^\^?8\./)
   })
 })
 
