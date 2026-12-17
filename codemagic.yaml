@@ -21,12 +21,13 @@
 
 definitions:
   env_versions: &env_versions
-    # Named, never "latest". On 1 Dec 2026 Codemagic's "latest" moved from
-    # 26.6 to 27.2 and the Lunatix build failed to archive in eleven seconds
-    # (Reservations e6de327). Luna Reservations, Lunatix and Luna Atlas all
-    # build on 26.6; this app's first build would have hit the same wall.
-    # Apple wants Xcode 27 from April 2027: move every Luna app together then.
-    xcode: 26.6
+    # Named, never "latest". 27.2 is the first Xcode with iPhone Duo's SDK:
+    # built with 26.x, iOS runs the app at ordinary iPhone size in the middle
+    # of the Duo's open display. Building with the iOS 27 SDK needs the
+    # UIScene lifecycle, which Capacitor 8.5 and later generate (that is what
+    # made the Lunatix build fail in eleven seconds on 1 Dec 2026, when
+    # Codemagic's "latest" moved to 27.2 under a Capacitor 7 shell).
+    xcode: 27.2
     cocoapods: default
     node: 22
 
