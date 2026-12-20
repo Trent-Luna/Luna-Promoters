@@ -19,7 +19,7 @@ export default async function PayDetails({ searchParams }: { searchParams?: { as
   const justSaved = !!mine && Date.now() - Date.parse(mine.updatedAt) < 60_000
 
   return (
-    <PromoterShell current="" q={v.q} back={{ href: '/promoter/earnings', label: 'Earnings' }} preview={v.preview ? view.promoter.name : null}>
+    <PromoterShell layout="single" current="" q={v.q} back={{ href: '/promoter/earnings', label: 'Earnings' }} preview={v.preview ? view.promoter.name : null}>
       <h1 className="sc-head m-0 px-1 text-[30px]">Getting paid</h1>
 
       <Card label="On file">

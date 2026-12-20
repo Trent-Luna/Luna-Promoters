@@ -21,13 +21,13 @@ import { PromoterTabBar } from './tab-bar'
 export default function Loading() {
   const sideBar = cookies().get(SIDE_COOKIE)?.value === 'promoter'
   return (
-    <div className={`skin-score ${scoreDisplay.variable} ${scoreBody.variable} min-h-screen`}>
-      <div className="mx-auto flex min-h-screen w-full max-w-[520px] flex-col">
+    <div className={`skin-score lp-body ${scoreDisplay.variable} ${scoreBody.variable} min-h-screen`}>
+      <div className="lp-frame mx-auto flex min-h-screen w-full flex-col">
         {sideBar && <div aria-hidden="true" className="min-h-[44px]" style={{ background: '#1d1d24' }} />}
         <header className="flex h-[60px] shrink-0 items-center pl-5 pr-4">
           <div className="sc-head whitespace-nowrap text-[20px]" style={{ letterSpacing: '0.08em' }}>Luna <span className="sc-lime">Promoters</span></div>
         </header>
-        <main className="flex flex-1 items-center justify-center px-4 pb-[96px] pt-1" aria-busy="true">
+        <main className="lp-main flex flex-1 items-center justify-center px-4 pb-[96px] pt-1" aria-busy="true">
           <span className="h-6 w-6 rounded-full border-2 border-white/15 motion-safe:animate-spin" style={{ borderTopColor: 'var(--sc-lime)' }} />
           <span className="sr-only">Loading</span>
         </main>

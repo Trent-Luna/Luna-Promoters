@@ -35,8 +35,8 @@ export function PromoterTabBar({ current, q = '' }: {
   const pathname = usePathname()
   const lit = current ?? pathname
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20" style={{ background: '#141418', borderTop: '1px solid var(--sc-line)' }}>
-      <div className="mx-auto grid h-[68px] w-full max-w-[520px] grid-cols-6" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+    <nav aria-label="Main" className="lp-tabs fixed inset-x-0 bottom-0 z-20" style={{ background: '#141418', borderTop: '1px solid var(--sc-line)' }}>
+      <div className="lp-tabs-row mx-auto grid h-[68px] w-full max-w-[520px] grid-cols-6" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         {TABS.map(t => {
           const on = t.href === lit
           return (
