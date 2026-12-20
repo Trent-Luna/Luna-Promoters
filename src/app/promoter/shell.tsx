@@ -13,15 +13,17 @@ import { PromoterTabBar } from './tab-bar'
 export { Card, KV, ScoreIcon, TIER_DOT, tierWord } from './score-ui'
 
 /**
- * The promoter app's frame: a phone-width column, the tier chip up top, five
- * tabs along the bottom. A promoter lives in this on their phone at the door,
+ * The promoter app's frame: a phone-width column, the tier chip up top, the
+ * tabs along the bottom. On a wide screen (iPhone Duo open, iPad) the cards
+ * flow in two columns, and on its side the tabs move to a rail on the right
+ * (globals.css, .lp-frame). A promoter lives in this on their phone at the door,
  * so the tabs stay put and everything is one thumb away.
  *
  * An admin on their own promoter screens gets a thin bar on top with the way
  * back to the admin side (src/lib/side.ts). Promoters never see it.
  */
 export async function PromoterShell({
-  current, q = '', tier, rateCents, back, preview, children,
+  current, q = '', tier, rateCents, back, preview, layout = 'cols', children,
 }: {
   current: string
   /** "?as=<id>" while an admin is previewing, carried on every link. */
@@ -30,6 +32,9 @@ export async function PromoterShell({
   rateCents?: number
   back?: { href: string; label: string }
   preview?: string | null
+  /** On a wide screen (iPhone Duo open, iPad): cards in two columns, or one
+   *  readable column for a long list or a form. See .lp-frame in globals.css. */
+  layout?: 'cols' | 'single'
   children: ReactNode
 }) {
   // Cached per request (React cache), so this is the lookup the page already made.
@@ -38,10 +43,10 @@ export async function PromoterShell({
   const s = await getSession()
   const adminToo = !preview && !!s && hasBothSides(s.roles, s.promoterId)
   return (
-    <div className={`skin-score ${scoreDisplay.variable} ${scoreBody.variable} min-h-screen`}>
+    <div className={`skin-score lp-body ${scoreDisplay.variable} ${scoreBody.variable} min-h-screen`}>
       {/* Inside the iPhone app only, and not while an admin is looking at somebody else's screens. */}
       {!preview && <NativeApp push />}
-      <div className="mx-auto flex min-h-screen w-full max-w-[520px] flex-col">
+      <div className="lp-frame mx-auto flex min-h-screen w-full flex-col">
         {preview && (
           <div className="flex items-center justify-between gap-3 px-5 py-2 text-[13px]" style={{ background: '#1d1d24' }}>
             <span>Viewing as <strong className="font-semibold">{preview}</strong>. Nothing here can be changed.</span>
@@ -71,14 +76,15 @@ export async function PromoterShell({
               <span className="flex items-center gap-[7px] whitespace-nowrap rounded-full px-[11px] py-1.5 text-[13px] font-semibold text-luna-text"
                 style={{ boxShadow: 'inset 0 0 0 1px var(--sc-line)' }}>
                 <span className="h-2 w-2 rounded-full" style={{ background: TIER_DOT[tier] }} />
-                {tierWord(tier)}{rateCents ? ` · ${money(rateCents)} a head` : ''}
+                {/* "a head" goes on the narrowest phones: at 402px (iPhone 17) the chip ran off the edge. */}
+                {tierWord(tier)}{rateCents ? <>{` · ${money(rateCents)}`}<span className="max-[419px]:hidden"> a head</span></> : ''}
               </span>
             </Link>
           )}
         </header>
-        <main className="flex flex-1 flex-col gap-3 px-4 pb-[96px] pt-1">
+        <main className={`lp-main ${layout === 'single' ? 'lp-single' : 'lp-cols'} flex flex-1 flex-col gap-3 px-4 pb-[96px] pt-1`}>
           {children}
-          {!preview && current !== '/account' && <PhoneSettingsLink always className="sc-muted mx-auto mt-1 flex min-h-[44px] items-center px-3 text-[13px] no-underline" />}
+          {!preview && current !== '/account' && <PhoneSettingsLink always className="lp-span sc-muted mx-auto mt-1 flex min-h-[44px] items-center px-3 text-[13px] no-underline" />}
         </main>
       </div>
       <PromoterTabBar current={current} q={q} />

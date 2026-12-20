@@ -34,7 +34,7 @@ export default async function Guests({ searchParams }: { searchParams?: { as?: s
   const people = (rows: FeedRow[]) => rows.reduce((a, r) => a + r.people, 0)
 
   return (
-    <PromoterShell current="/promoter/guests" q={v.q} tier={n.tier} rateCents={view.earns ? n.rateCents : 0} preview={v.preview ? view.promoter.name : null}>
+    <PromoterShell layout="single" current="/promoter/guests" q={v.q} tier={n.tier} rateCents={view.earns ? n.rateCents : 0} preview={v.preview ? view.promoter.name : null}>
       <h1 className="sc-head m-0 px-1 text-[30px]">Your guests</h1>
       <div className="grid grid-cols-3 gap-1 rounded-[14px] p-1" style={{ background: '#141418' }} role="tablist" aria-label="Which nights">
         {TABS.map(([key, label]) => (

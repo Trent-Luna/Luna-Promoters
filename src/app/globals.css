@@ -372,3 +372,46 @@ html:has(.skin-glass) body {
 .skin-score.sc-join .sc-seg > button { flex: 1; min-height: 44px; border-radius: 9px; font-size: 15px; font-weight: 600; color: #f4f4f0; }
 .skin-score.sc-join .sc-seg > button[aria-checked='true'] { background: var(--sc-lime); color: #0a0a0c; }
 .skin-score.sc-join .sc-more { display: flex; width: 100%; min-height: 48px; align-items: center; justify-content: space-between; padding: 0 14px; border: 1px dashed rgba(255, 255, 255, 0.22); border-radius: 12px; font-size: 15px; text-align: left; }
+
+/* ── The promoter app on a wide screen: iPhone Duo, iPad, a phone on its side ─
+   Trent, 21 Dec 2026: "i want it optimized whether your holding it vertical
+   or horizontal". Built for one phone width, the app sat in a 520px strip in
+   the middle of the Duo's open display.
+
+   Sizes (CSS px = iOS points): the Duo closed is 466 x 678 and is laid out
+   exactly as before; open, it is about 951 x 669 (669 x 951 upright), the
+   size App Store Connect asks screenshots for. Nothing here names a device:
+   the rules follow width and shape, as Apple asks ("avoid fixed widths").
+
+   Wide (640px and up, and 560px tall): the frame grows to 1040px and the
+   cards flow in two columns. The gap between them is wide and sits in the middle, which is
+   where the Duo folds when it is half open: no card straddles the crease.
+   A screen's heading (its first line), the row of filters under it and a screen marked
+   .lp-single (a long list, a form) stay one column, at a readable width.
+
+   On its side (landscape, touch screen): the tabs leave the bottom for a rail
+   down the right edge, as iOS does with its own bars on the Duo, so the short
+   screen keeps its height for the cards. A mouse never gets the rail: the
+   admin's laptop keeps the bottom bar. */
+.lp-frame { max-width: 520px; }
+@media (min-width: 640px) {
+  .lp-frame { max-width: 1040px; }
+  .lp-main.lp-single { width: 100%; max-width: 720px; margin-left: auto; margin-right: auto; padding-left: 24px; padding-right: 24px; }
+  .lp-tabs-row { max-width: 720px; }
+}
+/* Two columns only where there is height for them too: a phone on its side
+   (the Duo closed is 678 x 466) is wide but short, and two 250px columns there
+   were cramped, so it keeps one column beside the rail. */
+@media (min-width: 640px) and (min-height: 560px) {
+  .lp-main.lp-cols { display: block; columns: 2; column-gap: 40px; padding-left: 24px; padding-right: 24px; }
+  .lp-main.lp-cols > * { break-inside: avoid; margin-bottom: 12px; }
+  .lp-main.lp-cols > :first-child, .lp-main.lp-cols > h1, .lp-main.lp-cols > [role='tablist'], .lp-main.lp-cols > .lp-span { column-span: all; }
+}
+@media (orientation: landscape) and (pointer: coarse) {
+  .lp-tabs { inset: 0 0 0 auto !important; width: 88px; border-top: 0 !important; border-left: 1px solid var(--sc-line); }
+  .lp-tabs-row { display: flex !important; height: 100% !important; max-width: none; flex-direction: column; justify-content: center; gap: 4px;
+    padding-bottom: 0 !important; padding-right: env(safe-area-inset-right); }
+  .lp-tabs-row > a { min-height: 56px; }
+  .lp-body { padding-right: 88px; }
+  .lp-main { padding-bottom: 24px !important; }
+}
