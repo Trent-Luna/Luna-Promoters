@@ -12,10 +12,12 @@ const TABS = [
   // Trent, 15 Dec 2026: What's On "as a seperate tab like the luna vip".
   { href: '/promoter/whats-on', label: "What's On", icon: 'whatson' },
   { href: '/promoter/share', label: 'Share', icon: 'share' },
+  // Trent, 21 Dec 2026: "Let's do a chat for every venue".
+  { href: '/promoter/chat', label: 'Chat', icon: 'chat' },
 ] as const
 
 /**
- * The six tabs along the bottom of the promoter app.
+ * The seven tabs along the bottom of the promoter app.
  *
  * Its own client component so the loading screen can draw exactly the same
  * bar (loading.tsx). Each promoter screen draws its own frame, so a tap on a
@@ -33,16 +35,17 @@ export function PromoterTabBar({ current, q = '' }: {
   q?: string
 }) {
   const pathname = usePathname()
-  const lit = current ?? pathname
+  // A venue's chat lights the Chat tab.
+  const lit = (current ?? pathname).startsWith('/promoter/chat') ? '/promoter/chat' : current ?? pathname
   return (
     <nav aria-label="Main" className="lp-tabs fixed inset-x-0 bottom-0 z-20" style={{ background: '#141418', borderTop: '1px solid var(--sc-line)' }}>
-      <div className="lp-tabs-row mx-auto grid h-[68px] w-full max-w-[520px] grid-cols-6" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <div className="lp-tabs-row mx-auto grid h-[68px] w-full max-w-[520px] grid-cols-7" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         {TABS.map(t => {
           const on = t.href === lit
           return (
             <Link key={t.href} href={`${t.href}${q}`} aria-current={on ? 'page' : undefined}
-              // Six tabs share 320px on the smallest iPhones: a size smaller there.
-              className="flex min-w-0 flex-col items-center justify-center gap-1 text-[11px] no-underline min-[375px]:text-[12px]"
+              // Seven tabs share 375px on the smallest iPhones: 10px there, 11px from 400px, 12px from 640px.
+              className="flex min-w-0 flex-col items-center justify-center gap-1 text-[10px] no-underline min-[400px]:text-[11px] min-[640px]:text-[12px]"
               style={{ color: on ? 'var(--sc-lime)' : '#a6a6b0', fontWeight: on ? 600 : 500, letterSpacing: '0.01em' }}>
               <ScoreIcon name={t.icon} /><span className="whitespace-nowrap">{t.label}</span>
             </Link>

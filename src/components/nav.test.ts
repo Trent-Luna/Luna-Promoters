@@ -130,9 +130,9 @@ describe('admin navigation', () => {
 
   it('puts University, Off Campus and Close Friends under one Members tab', () => {
     const people = sectionFor(ADMIN_GROUPS, '/admin/promoters')!
-    // Five tabs, not eight: the three programs sit under Members. (Notifications is a tab of its own.)
+    // Six tabs, not nine: the three programs sit under Members. (Notifications and Chats are tabs of their own.)
     expect(tabsFor(people, '/admin/promoters')).toMatchObject({ active: '/admin/promoters', under: [] })
-    expect(tabsFor(people, '/admin/promoters').tabs.map(i => i.label)).toEqual(['Promoters', 'Notifications', 'Members', 'Guests', 'Staff'])
+    expect(tabsFor(people, '/admin/promoters').tabs.map(i => i.label)).toEqual(['Promoters', 'Notifications', 'Chats', 'Members', 'Guests', 'Staff'])
     // On a program's page the Members tab is lit and the programs are the row beneath it.
     const uni = tabsFor(people, '/admin/university')
     expect(uni.active).toBe('/admin/members')
