@@ -2,8 +2,10 @@ import { CopyButton } from '@/components/CopyButton'
 import { nightLabel } from '@/lib/pay/logic'
 import { clubsWithPages, nightLink, promoterWeek } from '@/lib/whats-on'
 import { loadThisWeek } from '@/lib/whats-on-load'
+import { promoCaption } from '@/lib/promo'
 import { loadView } from '../load'
 import { Card, PromoterShell, ScoreIcon } from '../shell'
+import { PromoActions } from './promo-actions'
 
 export const dynamic = 'force-dynamic'
 
@@ -54,28 +56,41 @@ export default async function WhatsOn({ searchParams }: { searchParams?: { as?: 
 
       {shown && shown.featured.length > 0 && (
         <Card label="Coming up">
+          {/* Trent, 21 Dec 2026: "share artwork and links for events for promo". Each poster with the
+              promoter's own link for that night and a caption, ready to post (src/lib/promo.ts). */}
+          <p className="sc-muted m-0 mb-1 text-[14px] leading-[20px]">
+            Share a poster with your own link for that night. Sign-ups from it go on your list.
+          </p>
           <div className="flex flex-col">
-            {shown.featured.map((f, i) => (
-              <a key={`${f.venue}|${f.date}|${f.title}`} href={f.club.page} target="_blank" rel="noopener noreferrer"
-                className={`flex items-center gap-3 py-3 no-underline ${i ? 'sc-rule' : ''}`}>
-                {f.image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={f.image} alt="" loading="lazy" className="h-[90px] w-[72px] shrink-0 rounded-[10px] object-cover" style={{ background: '#1d1d24' }} />
-                ) : (
-                  <div aria-hidden="true" className="flex h-[90px] w-[72px] shrink-0 items-center justify-center rounded-[10px] sc-muted" style={{ background: '#1d1d24' }}>
-                    <ScoreIcon name="whatson" size={26} />
+            {shown.featured.map((f, i) => {
+              const link = code ? nightLink(site, code, f.club.name, f.date) : f.club.page
+              const caption = promoCaption({ title: f.title, club: f.club.name, when: f.when || nightLabel(f.date), link })
+              return (
+                <div key={`${f.venue}|${f.date}|${f.title}`} className={`py-3 ${i ? 'sc-rule' : ''}`}>
+                  <div className="flex items-start gap-3">
+                    {f.image ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={f.image} alt={`${f.title} poster`} loading="lazy" className="h-[120px] w-[96px] shrink-0 rounded-[10px] object-cover" style={{ background: '#1d1d24' }} />
+                    ) : (
+                      <div aria-hidden="true" className="flex h-[120px] w-[96px] shrink-0 items-center justify-center rounded-[10px] sc-muted" style={{ background: '#1d1d24' }}>
+                        <ScoreIcon name="whatson" size={26} />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="sc-lab !text-[11px]">{f.club.name}</div>
+                      <div className="mt-0.5 line-clamp-2 text-[16px] font-semibold leading-[20px]">{f.title}</div>
+                      {f.subtitle && <div className="sc-muted mt-0.5 truncate text-[13px]">{f.subtitle}</div>}
+                      <div className="sc-muted mt-1 text-[13px]">{f.when || nightLabel(f.date)}</div>
+                      {f.tag && <span className="sc-pill sc-pill-line mt-1.5">{f.tag}</span>}
+                      <a href={f.club.page} target="_blank" rel="noopener noreferrer" className="sc-link mt-1 flex min-h-[32px] items-center gap-1 text-[13px]">
+                        Club page<ScoreIcon name="out" size={14} />
+                      </a>
+                    </div>
                   </div>
-                )}
-                <div className="min-w-0 flex-1">
-                  <div className="sc-lab !text-[11px]">{f.club.name}</div>
-                  <div className="mt-0.5 line-clamp-2 text-[16px] font-semibold leading-[20px]">{f.title}</div>
-                  {f.subtitle && <div className="sc-muted mt-0.5 truncate text-[13px]">{f.subtitle}</div>}
-                  <div className="sc-muted mt-1 text-[13px]">{f.when || nightLabel(f.date)}</div>
-                  {f.tag && <span className="sc-pill sc-pill-line mt-1.5">{f.tag}</span>}
+                  <PromoActions poster={f.image} title={f.title} club={f.club.name} caption={caption} link={link} />
                 </div>
-                <span className="sc-muted shrink-0"><ScoreIcon name="out" size={16} /></span>
-              </a>
-            ))}
+              )
+            })}
           </div>
         </Card>
       )}
