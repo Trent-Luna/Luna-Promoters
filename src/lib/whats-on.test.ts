@@ -136,6 +136,6 @@ describe('the tab', () => {
   it('sits in the bar beside Share', () => {
     const bar = fs.readFileSync(path.resolve(__dirname, '../app/promoter/tab-bar.tsx'), 'utf8')
     expect(bar).toMatch(/\{ href: '\/promoter\/whats-on', label: "What's On", icon: 'whatson' \},\s+\{ href: '\/promoter\/share'/)
-    expect(bar).toMatch(/grid-cols-6/)
+    expect(bar).toMatch(/grid-cols-7/) // and Chat after Share (Trent, 21 Dec 2026)
   })
 })

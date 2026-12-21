@@ -43,6 +43,7 @@ export const ADMIN_GROUPS: NavGroup[] = [
     items: [
       { href: '/admin/promoters', label: 'Promoters', icon: 'users' },
       { href: '/admin/notifications', label: 'Notifications', icon: 'bolt' },
+      { href: '/admin/chats', label: 'Chats', icon: 'users' },
       { href: '/admin/members', label: 'Members', icon: 'grad' },
       { href: '/admin/university', label: 'University', icon: 'grad', parent: '/admin/members' },
       { href: '/admin/offcampus', label: 'Off Campus', icon: 'trophy', parent: '/admin/members' },
