@@ -184,7 +184,8 @@ export function loadBoards(db: Db, settings: PaySettings, steps: { name: TierNam
   const key = JSON.stringify([today, settings, steps])
   if (boardsMemo && boardsMemo.key === key && now - boardsMemo.at < BOARDS_TTL_MS) return boardsMemo.boards
   const boards = (async () => {
-    const promoters = await loadPromoters(db, today)
+    // A suspended account keeps its history but isn't put up on the board.
+    const promoters = (await loadPromoters(db, today)).filter(p => p.status === 'approved')
     const people = new Map(promoters.map(p => [p.id, { mobile: p.mobile, email: p.email }]))
     const rows = await loadFeed(db, { from: feedFrom(today, settings), to: today, people })
     return buildBoards(promoters, rows, settings, steps, today)
@@ -195,7 +196,7 @@ export function loadBoards(db: Db, settings: PaySettings, steps: { name: TierNam
   return boards
 }
 
-/** Every earning promoter with a guest counted in the tier window, most first. */
+/** Everybody, staff included, with a guest counted in the tier window, most first. */
 export async function buildBoard(db: Db, settings: PaySettings, steps: { name: TierName; min: number }[], today: string): Promise<BoardRow[]> {
   return (await loadBoards(db, settings, steps, today)).month
 }

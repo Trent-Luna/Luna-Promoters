@@ -50,19 +50,30 @@ describe('the boards', () => {
   const b = buildBoards(people, rows, S, STEPS, TODAY)
 
   it('tonight ranks only tonight\'s guests', () => {
-    expect(b.tonight.map(r => [r.name, r.count, r.rank])).toEqual([['Ben L.', 7, 1], ['Ava S.', 2, 2]])
+    expect(b.tonight.map(r => [r.name, r.count, r.rank])).toEqual([['Sam P.', 30, 1], ['Ben L.', 7, 2], ['Ava S.', 2, 3]])
   })
   it('the month ranks the whole window, and the same count shares a place', () => {
-    expect(b.month.map(r => [r.name, r.count, r.rank])).toEqual([['Ava S.', 22, 1], ['Ben L.', 7, 2], ['Cal R.', 7, 2]])
+    expect(b.month.map(r => [r.name, r.count, r.rank])).toEqual([['Sam P.', 30, 1], ['Ava S.', 22, 2], ['Ben L.', 7, 3], ['Cal R.', 7, 3]])
   })
-  it('a staff link is never ranked while staff are not paid per head', () => {
-    expect([...b.tonight, ...b.month].some(r => r.promoterId === 'staff')).toBe(false)
+  // Trent, 22 Dec 2026: "include staff and me".
+  it('staff are ranked and marked, with no dollar figure while they are not paid per head', () => {
+    expect(b.month[0]).toMatchObject({ promoterId: 'staff', staff: true, aboutCents: 0 })
+    expect(b.tonight[0]).toMatchObject({ promoterId: 'staff', staff: true, aboutCents: 0 })
+    expect(b.month.filter(r => r.staff)).toHaveLength(1)
+  })
+  it('staff get a figure once staff pay is switched on', () => {
+    const on = buildBoards(people, rows, { ...S, earn: { ...S.earn, staff: true } }, STEPS, TODAY)
+    expect(on.month[0].aboutCents).toBeGreaterThan(0)
+  })
+  it('a house link is never ranked', () => {
+    const h = buildBoards([who('h', 'Luna House', { category: 'staff', isStaff: true, isHouse: true })], ins('h', TODAY, 5), S, STEPS, TODAY)
+    expect(h).toEqual({ tonight: [], month: [] })
   })
   it('shows first name and initial, never a surname', () => {
     expect(JSON.stringify(b)).not.toMatch(/Stone|Reed/)
   })
   it('the month figure is the count at today\'s rate with each night\'s milestones', () => {
-    const ava = b.month[0]
+    const ava = b.month.find(r => r.promoterId === 'a')!
     expect(ava.aboutCents).toBe(aboutCents([20, 2], ava.tier, S))
   })
   it('a guest held back does not count on either board', () => {
