@@ -52,16 +52,17 @@ export function LeaderBoard({ board, q }: { board: BoardJson | null; q: string }
               <span className="sc-num w-7 text-[22px]" style={{ color: r.me ? 'var(--sc-lime)' : '#a6a6b0' }}>{r.rank}</span>
               <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: TIER_DOT[r.tier] }} />
               <span className={`truncate text-[15px] ${r.me ? 'font-semibold' : 'font-medium'}`}>{r.me ? 'You' : r.name}</span>
+              {r.staff && <span className="sc-muted shrink-0 text-[12px]">Staff</span>}
             </div>
             <div className="shrink-0 text-right">
               <div className="text-[15px] font-semibold">{r.count} in</div>
-              {which === 'month' && <div className="sc-lime text-[13px] font-semibold">about {money(r.aboutCents)}</div>}
+              {which === 'month' && r.aboutCents > 0 && <div className="sc-lime text-[13px] font-semibold">about {money(r.aboutCents)}</div>}
             </div>
           </div>
         ))}
         {which === 'month' && rows.length > 0 && (
           <p className="sc-muted m-0 mt-3 text-[13px] leading-[18px]">
-            About what that many guests pays at today&apos;s rates, milestones included. Booths are on top. It isn&apos;t what anyone was actually paid.
+            About what that many guests pays at today&apos;s rates, milestones included. Booths are on top. It isn&apos;t what anyone was actually paid.{rows.some(r => r.staff && r.aboutCents === 0) ? " Staff are ranked but aren't paid per guest." : ''}
           </p>
         )}
       </div>

@@ -7,7 +7,7 @@
  * Pure: no Next, no Supabase. The screens and the live route both draw from
  * this, so there is one ranking and one sum.
  */
-import { canEarn, classifyNight, shortName, tierFor, type FeedRow, type PaySettings, type PromoterInfo, type TierName } from './logic'
+import { canEarn, classifyNight, roleOf, shortName, tierFor, type FeedRow, type PaySettings, type PromoterInfo, type TierName } from './logic'
 
 export interface BoardRow {
   promoterId: string
@@ -19,15 +19,18 @@ export interface BoardRow {
   /**
    * About what this many guests pays at today's rates: every guest at this
    * promoter's rate now, plus each night's milestones. Never what they were
-   * actually paid, and booths are left out.
+   * actually paid, and booths are left out. Nothing for someone who isn't
+   * paid per head: a figure there would be a promise nobody made.
    */
   aboutCents: number
+  /** On the staff list: the board says so, which is why they may have no dollar figure. */
+  staff: boolean
 }
 
 export interface Boards { tonight: BoardRow[]; month: BoardRow[] }
 
 /** One row as a promoter's phone gets it: no ids, and which row is theirs. */
-export interface BoardLine { rank: number; name: string; count: number; tier: TierName; aboutCents: number; me: boolean }
+export interface BoardLine { rank: number; name: string; count: number; tier: TierName; aboutCents: number; staff: boolean; me: boolean }
 
 export interface BoardJson {
   tonight: BoardLine[]
@@ -55,8 +58,9 @@ function rank(rows: BoardRow[]): BoardRow[] {
 
 /**
  * Both boards from one read of the feed. `rows` is every promoter's list over
- * the tier window, tonight last. Only promoters who earn are ranked: a staff
- * link counts guests but isn't in the race.
+ * the tier window, tonight last. Everybody who brings guests is ranked, staff
+ * included (Trent, 22 Dec 2026: "include staff and me"); only the house links
+ * are left out. Being ranked is not being paid: that is still canEarn().
  */
 export function buildBoards(
   promoters: PromoterInfo[], rows: FeedRow[], settings: PaySettings, steps: { name: TierName; min: number }[], today: string,
@@ -80,15 +84,17 @@ export function buildBoards(
   const month: BoardRow[] = []
   for (const [id, mine] of counted) {
     const p = byId.get(id)
-    if (!p || !canEarn(p, settings)) continue
+    if (!p || roleOf(p) === 'house') continue
+    const earns = canEarn(p, settings)
+    const staff = roleOf(p) === 'staff'
     const [first, ...rest] = p.name.trim().split(/\s+/)
     const name = shortName(first, rest[rest.length - 1] ?? null)
     const all = [...mine.values()]
     const total = all.reduce((a, n) => a + n, 0)
     const tier = tierFor(total + (p.bonusCheckIns ?? 0), steps, p.eliteOverride)
-    month.push({ promoterId: id, name, count: total, tier, rank: 0, aboutCents: aboutCents(all, tier, settings) })
+    month.push({ promoterId: id, name, count: total, tier, rank: 0, aboutCents: earns ? aboutCents(all, tier, settings) : 0, staff })
     const now = mine.get(today) ?? 0
-    if (now) tonight.push({ promoterId: id, name, count: now, tier, rank: 0, aboutCents: aboutCents([now], tier, settings) })
+    if (now) tonight.push({ promoterId: id, name, count: now, tier, rank: 0, aboutCents: earns ? aboutCents([now], tier, settings) : 0, staff })
   }
   return { tonight: rank(tonight), month: rank(month) }
 }
@@ -98,7 +104,7 @@ export function boardLines(rows: BoardRow[], viewerId: string, top = 10): BoardL
   const head = rows.slice(0, top)
   const mine = rows.find(r => r.promoterId === viewerId)
   const show = mine && !head.includes(mine) ? [...head, mine] : head
-  return show.map(r => ({ rank: r.rank, name: r.name, count: r.count, tier: r.tier, aboutCents: r.aboutCents, me: r.promoterId === viewerId }))
+  return show.map(r => ({ rank: r.rank, name: r.name, count: r.count, tier: r.tier, aboutCents: r.aboutCents, staff: r.staff, me: r.promoterId === viewerId }))
 }
 
 export function boardJson(b: Boards, viewerId: string, settings: PaySettings): BoardJson {
