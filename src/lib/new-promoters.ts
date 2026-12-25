@@ -154,6 +154,7 @@ export function categoryLabel(category: string): string | null {
   if (category === 'close_friend') return 'Close Friend'
   if (category === 'dj') return 'DJ'
   if (category === 'staff') return 'Staff'
+  if (category === 'concierge') return 'Concierge'
   return null
 }
 

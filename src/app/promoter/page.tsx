@@ -8,6 +8,9 @@ import { LiveTonight } from './live-tonight'
 import { OfferCards } from './offers'
 import { PromoterShell } from './shell'
 import { resolveViewer } from './viewer'
+import { conciergeEnabled } from '@/lib/concierge/flag'
+import { isConcierge, loadDashboard } from '@/lib/concierge/data'
+import { ConciergeDashboard } from './concierge/dashboard'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,7 +20,13 @@ export const dynamic = 'force-dynamic'
  * Tonight: their guests checked in, live, and what the night has earned.
  */
 export default async function PromoterHome({ searchParams }: { searchParams?: { as?: string } }) {
+  // Luna Concierge: a concierge (promoters.category 'concierge') gets their own
+  // home instead. Only while CONCIERGE_ENABLED is on; off, nothing below changes.
   const v = await resolveViewer(searchParams)
+  if (conciergeEnabled() && v.promoterId && !v.preview && await isConcierge(v.db, v.promoterId)) {
+    const d = await loadDashboard(v.db, v.promoterId)
+    if (d) return <ConciergeDashboard d={d} />
+  }
   if (!v.newApp) return <LegacyDashboard s={v.session} />
 
   const view = v.promoterId ? await buildPromoterView(v.db, v.promoterId, v.pay.settings) : null

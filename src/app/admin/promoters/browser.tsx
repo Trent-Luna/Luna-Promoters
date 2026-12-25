@@ -11,7 +11,7 @@ import { CategorySelect } from './category-ui'
 interface P {
   id: string; full_name: string; email: string; mobile: string; date_of_birth: string
   instagram: string | null; suburb: string | null; status: string; promoter_code: string | null
-  current_tier: string; elite_override: boolean; category: 'promoter' | 'dj' | 'staff' | 'close_friend'
+  current_tier: string; elite_override: boolean; category: 'promoter' | 'dj' | 'staff' | 'close_friend' | 'concierge'
   dormant_since: string | null; last_registration_at: string | null; nudged_at: string | null
   month_registered: number; month_checked_in: number
   /** Bank details and ABN on file (promoter pay). Undefined when they can't be read. */
