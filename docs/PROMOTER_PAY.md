@@ -80,6 +80,13 @@ ticks that they have none) on Earnings > Getting paid
    promoter, then "Switch on". Promoters see the new app from that moment.
    "Switch off" puts the old dashboard back.
 
+## The balance
+
+The promoter's Earnings page and Tonight tab show one balance: this week so
+far, every finished week not yet approved however old, what rolled over, and
+what is approved but not yet paid (`src/lib/pay/balance.ts`). It only drops
+when they are paid. Admin's Overview and Payouts name every week waiting.
+
 ## Each Monday
 
 Admin > Payouts > last week > **Approve this week** (final: it freezes what

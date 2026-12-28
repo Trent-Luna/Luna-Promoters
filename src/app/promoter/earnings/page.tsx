@@ -47,16 +47,15 @@ export default async function Earnings({ searchParams }: { searchParams?: { as?:
   const { v, view } = await loadView(searchParams)
   const s = view.settings
   const w = view.week
+  const bal = view.balance
   const base = w.totalCents + view.carriedCents
   const credit = creditValue(base, s)
   const points = s.creditAsVipPoints ? creditPoints(credit, s) : null
   const cash = payoutFor(w.totalCents, view.carriedCents, 'cash', s)
   const member = s.creditAsVipPoints && !v.preview ? await vipMember(view.promoter.email) : 'off'
   const bank = (await loadPayDetails(v.db, view.promoter.id)).rows.get(view.promoter.id)
-  const lastStart = addDays(view.weekStart, -7)
-  const lastPaid = view.payouts.find(p => p.week_start === lastStart)
-  const lw = view.lastWeek
-  const history = view.payouts.filter(p => p.week_start !== lastStart)
+  // Newest first, and only the weeks with something in them.
+  const waiting = view.waiting.filter(x => x.week.totalCents > 0).reverse()
   const creditWord = points !== null ? 'Luna VIP points' : 'Venue credit'
 
   const Option = ({ value, title, big, sub }: { value: PayAs; title: string; big: string; sub: string }) => {
@@ -85,19 +84,33 @@ export default async function Earnings({ searchParams }: { searchParams?: { as?:
 
       {view.earns && (
         <>
-          <section className="sc-card" aria-label="This week">
-            <div className="flex items-baseline justify-between gap-3">
-              <div className="sc-lab">This week</div>
-              <div className="sc-muted text-[13px]">{range(view.weekStart)}</div>
+          <section className="sc-card" aria-label="Your balance">
+            <div className="sc-lab">Your balance</div>
+            <div className="sc-num sc-lime mt-2 text-[72px]">{money(bal.totalCents)}</div>
+            <div className="sc-rule mt-3 flex flex-col gap-1 pt-3">
+              <KV left="This week so far" right={money(bal.thisWeekCents)} />
+              {bal.waitingCents > 0 && <KV left="Earlier weeks, being checked" right={money(bal.waitingCents)} />}
+              {bal.rolledCents > 0 && <KV left="Rolled over from before" right={money(bal.rolledCents)} />}
+              {bal.onWayCents > 0 && <KV left="Approved, on its way" right={money(bal.onWayCents)} />}
             </div>
-            <div className="sc-num sc-lime mt-2 text-[72px]">{money(base)}</div>
-            <div className="sc-rule mt-3 pt-3"><Breakdown w={w} s={s} carried={view.carriedCents} /></div>
-            {w.boothsPendingCents > 0 && (
-              <p className="sc-muted m-0 mt-3 text-[13px]">{money(w.boothsPendingCents)} more in booths if they arrive.</p>
+            <p className="sc-muted m-0 mt-3 text-[13px] leading-[18px]">Everything you&apos;ve earned and haven&apos;t been paid yet. It only goes down when you&apos;re paid.</p>
+            {!view.booths.available && (
+              <p className="sc-coral m-0 mt-2 text-[13px] leading-[18px]">Booths couldn&apos;t be checked just now, so booth commission is missing from these figures.</p>
             )}
           </section>
 
+          <Card label={`This week · ${range(view.weekStart)}`}>
+            <Breakdown w={w} s={s} carried={0} />
+            <div className="sc-rule mt-2 pt-2"><KV left="So far" right={money(w.totalCents)} strong lime /></div>
+            {w.boothsPendingCents > 0 && (
+              <p className="sc-muted m-0 mt-3 text-[13px]">{money(w.boothsPendingCents)} more in booths if they arrive.</p>
+            )}
+          </Card>
+
           <Card label="How do you want it?">
+            {view.carriedCents > 0 && (
+              <p className="sc-muted m-0 mb-3 text-[13px] leading-[18px]">This week, with {money(view.carriedCents)} from earlier weeks that was too small to pay on its own.</p>
+            )}
             <form action={choosePayAs} className="grid grid-cols-2 gap-2">
               <input type="hidden" name="week" value={view.weekStart} />
               <Option value="cash" title="Cash" big={money(base)}
@@ -113,7 +126,7 @@ export default async function Earnings({ searchParams }: { searchParams?: { as?:
             </p>
             {VIP_NOTE[member] && <p className="sc-muted m-0 mt-3 text-[13px] leading-[18px]">{VIP_NOTE[member]}</p>}
             <p className="sc-muted m-0 mt-2 text-[13px] leading-[18px]">
-              You can change this any time until the week is approved on Monday. <Link className="sc-link" href={`/promoter/how-you-earn${v.q}`}>How you earn</Link>
+              You can change this any time until Luna has checked the week. <Link className="sc-link" href={`/promoter/how-you-earn${v.q}`}>How you earn</Link>
             </p>
           </Card>
 
@@ -133,32 +146,29 @@ export default async function Earnings({ searchParams }: { searchParams?: { as?:
             ))}
           </Card>
 
-          {(lw.totalCents > 0 || lastPaid) && (
-            <Card label={`Last week · ${range(lastStart)}`}>
-              {lastPaid ? (
-                <KV left={payoutWords(lastPaid)} right={money(lastPaid.total_cents + lastPaid.carried_in_cents)} strong />
-              ) : (
-                <>
-                  <Breakdown w={lw} s={s} carried={0} />
-                  <div className="sc-rule mt-2 pt-2"><KV left="Being checked, then paid" right={money(lw.totalCents)} strong lime /></div>
-                  <form action={choosePayAs} className="mt-3 flex items-center gap-2">
-                    <input type="hidden" name="week" value={lastStart} />
-                    <span className="sc-muted text-[13px]">Paid as</span>
-                    {(['cash', 'credit'] as PayAs[]).map(o => (
-                      <button key={o} type="submit" name="pay_as" value={o} disabled={v.preview} aria-pressed={view.lastChoice === o}
-                        className={`sc-pill ${view.lastChoice === o ? 'sc-pill-in' : ''}`} style={{ minHeight: 32, padding: '6px 12px' }}>
-                        {o === 'cash' ? 'Cash' : creditWord}
-                      </button>
-                    ))}
-                  </form>
-                </>
-              )}
+          {waiting.map(x => (
+            <Card key={x.weekStart} label={`Week · ${range(x.weekStart)}`}>
+              <Breakdown w={x.week} s={x.settings} carried={x.carriedInCents} />
+              <div className="sc-rule mt-2 pt-2"><KV left="Being checked" right={money(x.payout.baseCents)} strong lime /></div>
+              <p className="sc-muted m-0 mt-2 text-[13px] leading-[18px]">
+                {x.payout.rolls ? `Under ${money(x.settings.minCashCents)}, so it rolls into the next week once Luna has checked it.` : 'Paid once Luna has checked it.'}
+              </p>
+              <form action={choosePayAs} className="mt-3 flex items-center gap-2">
+                <input type="hidden" name="week" value={x.weekStart} />
+                <span className="sc-muted text-[13px]">Paid as</span>
+                {(['cash', 'credit'] as PayAs[]).map(o => (
+                  <button key={o} type="submit" name="pay_as" value={o} disabled={v.preview} aria-pressed={x.choice === o}
+                    className={`sc-pill ${x.choice === o ? 'sc-pill-in' : ''}`} style={{ minHeight: 44, padding: '6px 14px' }}>
+                    {o === 'cash' ? 'Cash' : creditWord}
+                  </button>
+                ))}
+              </form>
             </Card>
-          )}
+          ))}
 
-          {history.length > 0 && (
-            <Card label="Paid so far">
-              {history.map((p, i) => (
+          {view.payouts.length > 0 && (
+            <Card label="Checked and paid">
+              {view.payouts.map((p, i) => (
                 <div key={p.id} className={`flex items-center justify-between gap-3 py-2.5 ${i ? 'sc-rule' : ''}`}>
                   <div className="min-w-0">
                     <div className="text-[15px] font-medium">Week of {nightLabel(p.week_start)}</div>

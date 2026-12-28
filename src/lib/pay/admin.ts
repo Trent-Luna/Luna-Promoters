@@ -12,10 +12,11 @@ import {
   type FeedRow, type Head, type PayAs, type PaySettings, type Payout, type TierName, type WeekResult,
 } from './logic'
 import {
-  feedFrom, loadBooths, loadCarried, loadChoices, loadFeed, loadPayouts, loadPromoters, loadSteps, weekSettings,
+  feedFrom, loadBooths, loadCarried, loadChoices, loadFeed, loadPayWeeks, loadPayouts, loadPromoters, loadSteps, weekSettings,
   type PayoutRow, type PromoterRow,
 } from './data'
 
+import { unapprovedWeeks } from './balance'
 import { isDeletedEmail } from '@/lib/account-deletion'
 
 type Db = SupabaseClient<any, any, any>
@@ -40,6 +41,8 @@ export interface AdminWeek {
   /** The week's last night is over: it can be approved. */
   finished: boolean
   approved: boolean
+  /** Other finished weeks nobody has approved, oldest first. */
+  alsoWaiting: string[]
   settings: PaySettings
   boothsAvailable: boolean
   lines: AdminLine[]
@@ -59,13 +62,14 @@ export async function buildAdminWeek(db: Db, current: PaySettings, weekRaw?: str
   const weekStart = cleanWeek(weekRaw, today)
   const weekEnd = addDays(weekStart, 6)
   const settings = await weekSettings(db, weekStart, current, today)
-  const [promoters, { steps }, booths, choices, carried, existing] = await Promise.all([
+  const [promoters, { steps }, booths, choices, carried, existing, payWeeks] = await Promise.all([
     loadPromoters(db, weekEnd),
     loadSteps(db),
     loadBooths(null, weekStart, weekEnd),
     loadChoices(db, weekStart),
     loadCarried(db, weekStart),
     loadPayouts(db, { weekStart }),
+    loadPayWeeks(db).catch(() => []),
   ])
   const people = new Map(promoters.map(p => [p.id, { mobile: p.mobile, email: p.email }]))
   const rows = await loadFeed(db, { from: feedFrom(weekStart, settings), to: weekEnd, people })
@@ -106,7 +110,8 @@ export async function buildAdminWeek(db: Db, current: PaySettings, weekRaw?: str
     else { t.creditCents += pay; t.points += r ? r.vip_points ?? 0 : l.points ?? 0 }
   }
   return {
-    weekStart, weekEnd, today, finished: today > weekEnd, approved: existing.length > 0,
+    weekStart, weekEnd, today, finished: today > weekEnd, approved: existing.length > 0 || payWeeks.some(x => x.week_start === weekStart && x.status === 'approved'),
+    alsoWaiting: unapprovedWeeks(payWeeks, weekStartOf(today)).filter(x => x !== weekStart),
     settings, boothsAvailable: booths.available, lines, held, totals: t,
   }
 }

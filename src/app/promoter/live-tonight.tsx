@@ -154,11 +154,11 @@ export function LiveTonight({ first, q }: { first: TonightJson; q: string }) {
       )}
 
       {t.earns && (
-        <Card label="This week so far" right={<Link className="sc-link text-[14px]" href={`/promoter/earnings${q}`}>Earnings</Link>}>
+        <Card label="Your balance" right={<Link className="sc-link text-[14px]" href={`/promoter/earnings${q}`}>Earnings</Link>}>
           <div className="flex items-end justify-between gap-3">
             <div>
-              <div className="sc-num text-[40px]">{money(t.weekCents)}</div>
-              <div className="sc-muted mt-1 text-[14px]">cash, paid Monday</div>
+              <div className="sc-num text-[40px]">{money(t.balanceCents)}</div>
+              <div className="sc-muted mt-1 text-[14px]">{money(t.weekCents)} of it this week</div>
             </div>
             <div className="text-right">
               <div className="sc-num sc-lime text-[28px]">{t.weekPoints !== null ? `${pointsLabel(t.weekPoints)} pts` : money(t.weekCreditCents)}</div>
