@@ -81,6 +81,18 @@ export async function weekSettings(db: Db, weekStart: string, current: PaySettin
   return current
 }
 
+export interface PayWeekRow { week_start: string; status: string; rates: Record<string, unknown> | null }
+
+/**
+ * Every pay week on record. Throws when it can't be read: an empty answer
+ * would hide weeks people are owed for.
+ */
+export async function loadPayWeeks(db: Db): Promise<PayWeekRow[]> {
+  const { data, error } = await db.from('promoter_pay_weeks').select('week_start, status, rates').order('week_start')
+  if (error) throw new Error(error.message)
+  return (data ?? []) as PayWeekRow[]
+}
+
 export async function loadSteps(db: Db): Promise<{ steps: { name: TierName; min: number }[]; tiers: (TierDef & { perks: string | null })[] }> {
   const { data } = await db.from('tiers').select('name, min_guests, max_guests, invite_only, perks').order('sort_order')
   const tiers = (data ?? []) as (TierDef & { perks: string | null })[]
@@ -104,6 +116,13 @@ export async function loadPromoter(db: Db, id: string, night: string): Promise<P
   const p = toPromoter(data)
   p.bonusCheckIns = (await bonusFor(db, night, id)).get(id) ?? 0
   return p
+}
+
+/** One promoter's bonus check-ins by month ("2026-12"), for weeks in different months. */
+export async function loadBonusByMonth(db: Db, promoterId: string, from: string): Promise<Map<string, number>> {
+  const { data } = await db.from('promoter_performance').select('period_month, bonus_checked_in')
+    .eq('promoter_id', promoterId).gte('period_month', `${from.slice(0, 7)}-01`)
+  return new Map((data ?? []).map((r: any) => [String(r.period_month).slice(0, 7), Number(r.bonus_checked_in) || 0]))
 }
 
 /** Every promoter but the house links, for the admin's week. */
@@ -201,6 +220,20 @@ export async function loadBooths(codes: string[] | null, from: string, to: strin
   }
 }
 
+/** Most nights Reservations answers for in one call. */
+const BOOTH_NIGHTS = 190
+
+/** loadBooths over any stretch. One part missing makes the whole answer "not available". */
+export async function loadBoothsLong(codes: string[], from: string, to: string): Promise<BoothsRead> {
+  const parts: Promise<BoothsRead>[] = []
+  for (let a = from; a <= to; a = addDays(a, BOOTH_NIGHTS)) {
+    const end = addDays(a, BOOTH_NIGHTS - 1)
+    parts.push(loadBooths(codes, a, end < to ? end : to))
+  }
+  const read = await Promise.all(parts)
+  return { available: read.every(r => r.available), rows: read.flatMap(r => r.rows) }
+}
+
 // ── Choices and payouts ─────────────────────────────────────────────────────
 
 /**
@@ -216,6 +249,16 @@ export async function loadChoices(db: Db, weekStart: string, promoterId?: string
     for (const r of (data ?? []) as any[]) if (!out.has(r.promoter_id)) out.set(r.promoter_id, r.pay_as as PayAs)
   } catch { /* cash */ }
   return out
+}
+
+/** Every choice one promoter has made, for weeks still open. */
+export async function loadChoiceHistory(db: Db, promoterId: string): Promise<{ week_start: string; pay_as: PayAs }[]> {
+  try {
+    const { data } = await db.from('promoter_pay_choices').select('week_start, pay_as').eq('promoter_id', promoterId)
+    return (data ?? []) as { week_start: string; pay_as: PayAs }[]
+  } catch {
+    return []
+  }
 }
 
 export interface PayoutRow {

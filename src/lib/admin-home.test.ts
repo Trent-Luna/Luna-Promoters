@@ -49,16 +49,20 @@ describe('words', () => {
 })
 
 describe('needs you', () => {
-  const none = { pendingPromoters: 0, universityPending: 0, weekToApprove: null, cashWithoutBank: 0, notScanning: [] }
+  const none = { pendingPromoters: 0, universityPending: 0, weeksToApprove: [], cashWithoutBank: 0, notScanning: [] }
   it('is empty when nothing is waiting', () => {
     expect(buildNeeds(none)).toEqual([])
   })
   it('lists what is waiting, the door problem first', () => {
-    const needs = buildNeeds({ pendingPromoters: 2, universityPending: 1, weekToApprove: '2026-12-07', cashWithoutBank: 3, notScanning: [{ name: 'Mamacita', onList: 43 }] })
+    const needs = buildNeeds({ pendingPromoters: 2, universityPending: 1, weeksToApprove: ['2026-12-07'], cashWithoutBank: 3, notScanning: [{ name: 'Mamacita', onList: 43 }] })
     expect(needs.map(n => [n.count, n.what, n.tone])).toEqual([
       [43, "on Mamacita's lists, none scanned in", 'crit'], [1, 'week of promoter pay to approve', 'gold'],
       [3, 'cash payouts without bank details', 'warn'], [2, 'promoters waiting for approval', 'warn'], [1, 'University ID to check', 'warn'],
     ])
     expect(needs[1].href).toBe('/admin/payouts?week=2026-12-07')
+  })
+  it('counts every week waiting and opens the oldest', () => {
+    const [n] = buildNeeds({ ...none, weeksToApprove: ['2026-12-14', '2026-12-21'] })
+    expect([n.count, n.what, n.href]).toEqual([2, 'weeks of promoter pay to approve', '/admin/payouts?week=2026-12-14'])
   })
 })

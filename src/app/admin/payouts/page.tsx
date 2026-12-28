@@ -106,15 +106,27 @@ export default async function Payouts({ searchParams }: { searchParams?: { week?
             <form action={sendAllPoints}><input type="hidden" name="week" value={w.weekStart} />
               <button className="btn-ghost !py-2 !px-3 text-sm">Send all points</button></form>
           )}
-          {pay.ready && w.finished && !w.approved && w.lines.length > 0 && (
+          {pay.ready && w.finished && !w.approved && (
             <form action={approveWeek}><input type="hidden" name="week" value={w.weekStart} />
               {!w.boothsAvailable && <input type="hidden" name="without_booths" value="1" />}
               <button className={w.boothsAvailable ? 'btn-gold !py-2 !px-4 text-sm' : 'btn-ghost !py-2 !px-3 text-sm'}>
-                {w.boothsAvailable ? 'Approve this week' : 'Approve without booth commission'}
+                {w.lines.length === 0 ? 'Close this week: nobody earned' : w.boothsAvailable ? 'Approve this week' : 'Approve without booth commission'}
               </button></form>
           )}
         </div>
       </div>
+
+      {pay.ready && cur.live && w.alsoWaiting.length > 0 && (
+        <div className="mb-4 card p-4">
+          <div className="font-semibold">{w.alsoWaiting.length === 1 ? 'Another week is' : `${w.alsoWaiting.length} other weeks are`} waiting to be approved</div>
+          <div className="mt-1 text-sm text-luna-muted">Nobody is paid, and small amounts don&apos;t roll over, until a week is approved. Do the oldest first.</div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {w.alsoWaiting.map(x => (
+              <Link key={x} href={`/admin/payouts?week=${x}`} className="btn-ghost !py-2 !px-3 text-sm">Week of {nightLabel(x)}</Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       {!w.boothsAvailable && (
         <div className="mb-4"><Banner><BannerText title="Booths couldn't be read from Reservations"

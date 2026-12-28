@@ -10,7 +10,8 @@ import { TonightBoard, type NightVenue } from './tonight-board'
 import { NewPromoters } from './new-promoters'
 import { EMPTY_INTAKE, type NewPromoterIntake } from '@/lib/new-promoters'
 import { buildNeeds, changeWords, healthSteps, notScanning, summariseWeeks, type ListRow, type Need } from '@/lib/admin-home'
-import { loadPayDetails, loadPayouts, loadSettings } from '@/lib/pay/data'
+import { loadPayDetails, loadPayouts, loadSettings, loadPayWeeks } from '@/lib/pay/data'
+import { unapprovedWeeks } from '@/lib/pay/balance'
 import { addDays, nightLabel, tonightBrisbane, weekStartOf } from '@/lib/pay/logic'
 
 export const dynamic = 'force-dynamic'
@@ -96,7 +97,6 @@ export default async function AdminOverview() {
   const monthStart = new Date(); monthStart.setDate(1)
   const mStr = monthStart.toISOString().slice(0, 10)
   const tonight = tonightBrisbane(new Date())
-  const lastWeek = addDays(weekStartOf(tonight), -7)
   const since30 = new Date(Date.now() - 30 * 86_400_000).toISOString()
   const approved = () => supabase.from('promoters').select('id', { count: 'exact', head: true }).eq('status', 'approved').eq('is_house', false)
 
@@ -126,16 +126,17 @@ export default async function AdminOverview() {
     return { id: e.id as string, name: e.name as string, date: e.event_date as string, venue: (e.venues?.name ?? '') as string, onList: count }
   }))
 
-  // Promoter pay: is last week still to approve, and is anyone approved for cash with nowhere to send it?
-  let weekToApprove: string | null = null
+  // Promoter pay: which finished weeks are still to approve, and is anyone approved for cash with nowhere to send it?
+  let weeksToApprove: string[] = []
   let cashWithoutBank = 0
   if (pay.ready && pay.settings.live) {
-    const [lastPaid, open, details] = await Promise.all([
-      loadPayouts(supabase, { weekStart: lastWeek, limit: 1 }),
+    const [payWeeks, open, details] = await Promise.all([
+      loadPayWeeks(supabase).catch(() => []),
       loadPayouts(supabase, { limit: 500 }),
       loadPayDetails(supabase),
     ])
-    if (lastPaid.length === 0) weekToApprove = lastWeek
+    const settled = new Set(open.map(p => p.week_start))
+    weeksToApprove = unapprovedWeeks(payWeeks, weekStartOf(tonight)).filter(w => !settled.has(w))
     cashWithoutBank = open.filter(p => p.status === 'approved' && p.pay_as === 'cash' && !details.rows.has(p.promoter_id)).length
   }
 
@@ -151,7 +152,7 @@ export default async function AdminOverview() {
   const needs = buildNeeds({
     pendingPromoters: stats?.pending_promoters ?? 0,
     universityPending: uni?.manual_review ?? 0,
-    weekToApprove,
+    weeksToApprove,
     cashWithoutBank,
     notScanning: weeks ? notScanning(weeks.venues).map(v => ({ name: venueName.get(v.venueId) ?? 'a venue', onList: v.onList })) : [],
   })
