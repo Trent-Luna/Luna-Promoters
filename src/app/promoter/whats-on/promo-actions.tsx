@@ -1,7 +1,29 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { isIos } from '@/lib/promo'
 import { ScoreIcon } from '../score-ui'
+
+/** The poster as a file Photos and Instagram take: a webp is redrawn as a jpeg. */
+async function posterFile(url: string): Promise<File | null> {
+  const r = await fetch(url)
+  if (!r.ok) return null
+  const blob = await r.blob()
+  const name = (r.headers.get('content-disposition') ?? '').match(/filename="([^"]+)"/)?.[1] ?? 'poster.jpg'
+  if (/^image\/(jpeg|png)/i.test(blob.type)) return new File([blob], name, { type: blob.type })
+  const src = URL.createObjectURL(blob)
+  try {
+    const img = new Image()
+    await new Promise<void>((ok, no) => { img.onload = () => ok(); img.onerror = () => no(new Error('unreadable')); img.src = src })
+    const c = document.createElement('canvas')
+    c.width = img.naturalWidth; c.height = img.naturalHeight
+    c.getContext('2d')!.drawImage(img, 0, 0)
+    const jpg = await new Promise<Blob | null>(ok => c.toBlob(ok, 'image/jpeg', 0.95))
+    return jpg && new File([jpg], name.replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' })
+  } finally {
+    URL.revokeObjectURL(src)
+  }
+}
 
 /**
  * Share an event: the poster as a picture, with the caption and the
@@ -9,6 +31,10 @@ import { ScoreIcon } from '../score-ui'
  * WhatsApp...). Where a phone can't share a picture, it shares the caption
  * and link; where it can't share at all, it copies them. Save poster and Copy
  * caption are always there too.
+ *
+ * Save poster on an iPhone opens the share sheet with the picture alone, where
+ * "Save Image" puts it in Photos: a download link there goes to Files at best,
+ * and does nothing useful in the app. Everything else downloads the file.
  */
 export function PromoActions({ poster, title, club, caption, link }: {
   poster: string | null
@@ -19,6 +45,9 @@ export function PromoActions({ poster, title, club, caption, link }: {
 }) {
   const [note, setNote] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [saving, setSaving] = useState(false)
+  // Kept once fetched, so a second tap opens the share sheet straight away.
+  const file = useRef<File | null>(null)
   const posterUrl = poster ? `/api/promo/poster?src=${encodeURIComponent(poster)}&title=${encodeURIComponent(title)}&club=${encodeURIComponent(club)}` : null
 
   async function copy(text: string, said: string) {
@@ -30,18 +59,13 @@ export function PromoActions({ poster, title, club, caption, link }: {
     setNote(null)
     try {
       if (posterUrl && typeof navigator.canShare === 'function') {
-        const r = await fetch(posterUrl)
-        if (r.ok) {
-          const blob = await r.blob()
-          const name = (r.headers.get('content-disposition') ?? '').match(/filename="([^"]+)"/)?.[1] ?? 'poster.jpg'
-          const file = new File([blob], name, { type: blob.type })
-          if (navigator.canShare({ files: [file] })) {
-            // The caption goes in the text: Instagram drops it, so it is also copied, ready to paste.
-            await navigator.clipboard?.writeText(caption).catch(() => {})
-            await navigator.share({ files: [file], text: caption })
-            setNote('Caption copied too, ready to paste.')
-            return
-          }
+        const f = file.current ?? (file.current = await posterFile(posterUrl).catch(() => null))
+        if (f && navigator.canShare({ files: [f] })) {
+          // The caption goes in the text: Instagram drops it, so it is also copied, ready to paste.
+          await navigator.clipboard?.writeText(caption).catch(() => {})
+          await navigator.share({ files: [f], text: caption })
+          setNote('Caption copied too, ready to paste.')
+          return
         }
       }
       if (typeof navigator.share === 'function') {
@@ -57,6 +81,39 @@ export function PromoActions({ poster, title, club, caption, link }: {
     }
   }
 
+  async function save() {
+    if (!posterUrl) return
+    setSaving(true)
+    setNote(null)
+    try {
+      const f = file.current ?? (file.current = await posterFile(posterUrl).catch(() => null))
+      if (!f) { setNote("The poster didn't load. Try again."); return }
+      if (isIos(navigator.userAgent, navigator.maxTouchPoints)) {
+        if (typeof navigator.canShare !== 'function' || !navigator.canShare({ files: [f] })) {
+          setNote('Press and hold the poster, then choose Save to Photos.')
+          return
+        }
+        setNote('Choose Save Image to put it in Photos.')
+        // The picture alone: with words beside it, some apps' sheets drop Save Image.
+        await navigator.share({ files: [f] })
+        setNote(null)
+        return
+      }
+      const url = URL.createObjectURL(f)
+      const a = document.createElement('a')
+      a.href = url; a.download = f.name; a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 2000)
+      setNote('Poster saved to your downloads.')
+    } catch (e) {
+      const name = (e as Error)?.name
+      // A slow connection can use up the tap before the sheet opens. The
+      // poster is here now, so the next tap works.
+      setNote(name === 'AbortError' ? null : name === 'NotAllowedError' ? 'The poster is ready. Tap Save poster again.' : "That didn't save. Try again.")
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
     <div className="mt-2 flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
@@ -64,7 +121,7 @@ export function PromoActions({ poster, title, club, caption, link }: {
           <ScoreIcon name="out" size={18} />{busy ? 'Opening' : 'Share'}
         </button>
         {posterUrl && (
-          <a href={`${posterUrl}&download=1`} className="sc-btn sc-btn-line min-h-[44px] px-4 text-[14px]">Save poster</a>
+          <button type="button" onClick={save} disabled={saving} className="sc-btn sc-btn-line min-h-[44px] px-4 text-[14px]">{saving ? 'Getting it' : 'Save poster'}</button>
         )}
         <button type="button" onClick={() => copy(caption, 'Caption and link copied.')} className="sc-btn sc-btn-line min-h-[44px] px-4 text-[14px]">Copy caption</button>
       </div>

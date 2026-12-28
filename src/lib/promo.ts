@@ -35,3 +35,8 @@ export function posterFileName(title: string, club: string, contentType: string)
 
 /** Largest poster the app passes on, in bytes. */
 export const MAX_POSTER_BYTES = 8 * 1024 * 1024
+
+/** An iPhone or iPad. An iPad calls itself a Mac; a real Mac has no touch screen. */
+export function isIos(userAgent: string, touchPoints: number): boolean {
+  return /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && touchPoints > 1)
+}
