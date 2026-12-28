@@ -2,10 +2,11 @@ import { NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
 import { createServiceClient } from '@/lib/supabase/server'
 import {
-  chatReady, loadMessages, markRead, moderate, postMessage, removedSince, resolveChatter, setNotify, venueBySlug,
+  blockAuthor, chatReady, loadMessages, markRead, moderate, postMessage, removedSince, reportMessage, resolveChatter,
+  resolveReports, setNotify, unblock, venueBySlug,
   type ModAction,
 } from '@/lib/chat/data'
-import { canModerate, canPost, canRead, cleanBody, isUuid } from '@/lib/chat/logic'
+import { canModerate, canPost, canRead, cleanBody, hasSlur, isReportReason, isUuid } from '@/lib/chat/logic'
 
 export const dynamic = 'force-dynamic'
 
@@ -53,7 +54,10 @@ export async function GET(req: Request) {
 /**
  * POST { venue, id, body }      send a message (id made by the phone)
  * POST { venue, notify }        this chat's notifications on or off
- * POST { id, action }           the Luna team: remove, pin, unpin, mute, unmute
+ * POST { id, report: <reason> } report a message to the Luna team
+ * POST { id, block: true }      hide everything from whoever wrote a message
+ * POST { unblock: <person> }    undo that, from the caller's own list
+ * POST { id, action }           the Luna team: remove, keep, pin, unpin, mute, unmute
  */
 export async function POST(req: Request) {
   const w = await who()
@@ -63,9 +67,25 @@ export async function POST(req: Request) {
 
   if (typeof b?.action === 'string') {
     if (!canModerate(w.me.chatter)) return json({ error: 'forbidden' }, 403)
+    if (b.action === 'keep' && isUuid(b.id)) {
+      return (await resolveReports(w.db, w.me, b.id)) ? json({ ok: true }) : json({ error: 'failed' }, 500)
+    }
     const actions: ModAction[] = ['remove', 'pin', 'unpin', 'mute', 'unmute']
     if (!isUuid(b.id) || !actions.includes(b.action)) return json({ error: 'bad_request' }, 400)
     return (await moderate(w.db, w.me, b.id, b.action)) ? json({ ok: true }) : json({ error: 'failed' }, 500)
+  }
+
+  // A muted promoter can still report and block: being paused from posting
+  // doesn't take away protection from other people.
+  if (b?.report !== undefined || b?.block === true) {
+    if (!isUuid(b.id)) return json({ error: 'bad_request' }, 400)
+    if (b.block === true) return (await blockAuthor(w.db, w.me, b.id)) ? json({ ok: true }) : json({ error: 'failed' }, 500)
+    if (!isReportReason(b.report)) return json({ error: 'bad_request' }, 400)
+    return (await reportMessage(w.db, w.me, b.id, b.report)) ? json({ ok: true }) : json({ error: 'failed' }, 500)
+  }
+  if (b?.unblock !== undefined) {
+    if (!isUuid(b.unblock)) return json({ error: 'bad_request' }, 400)
+    return (await unblock(w.db, w.me, b.unblock)) ? json({ ok: true }) : json({ error: 'failed' }, 500)
   }
 
   const venue = await venueBySlug(w.db, typeof b?.venue === 'string' ? b.venue : '')
@@ -78,6 +98,7 @@ export async function POST(req: Request) {
   if (!canPost(w.me.chatter)) return json({ error: w.me.chatter.muted ? 'muted' : 'forbidden' }, 403)
   const body = cleanBody(b?.body)
   if (!isUuid(b?.id) || !body) return json({ error: 'bad_request' }, 400)
+  if (hasSlur(body)) return json({ error: 'not_allowed' }, 422)
   const res = await postMessage(w.db, w.me, venue, b.id, body)
   if (!res.ok) return json({ error: res.error }, res.error === 'too_fast' ? 429 : 500)
   return json({ message: res.message })

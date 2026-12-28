@@ -22,7 +22,27 @@ export type Who = 'promoter' | 'team'
 
 /** The house rules pinned above every chat. Queensland's rules on promoting drinks apply here too. */
 export const CHAT_RULES =
-  'Be good to each other. No drink prices, specials or free-drink offers in here, the same rules as our socials. The Luna team can remove messages.'
+  'Be good to each other. No drink prices, specials or free-drink offers in here, the same rules as our socials. The Luna team can remove messages. Tap Report on anything that crosses the line.'
+
+/** Why a message was reported. The table holds the same list. */
+export const REPORT_REASONS = [
+  { key: 'abuse', label: 'Abuse or bullying' },
+  { key: 'sexual', label: 'Sexual or offensive' },
+  { key: 'spam', label: 'Spam or a scam' },
+  { key: 'other', label: 'Something else' },
+] as const
+export type ReportReason = (typeof REPORT_REASONS)[number]['key']
+export const isReportReason = (r: unknown): r is ReportReason => REPORT_REASONS.some(x => x.key === r)
+
+/**
+ * Slurs that never go into a chat. Short on purpose: ordinary swearing is
+ * left to people and the Luna team, and only whole words match, so a suburb
+ * or a surname is never caught.
+ */
+const SLURS = /\b(?:n[i1]gg(?:er|a)s?|f[a@]gg?[o0]ts?|k[i1]kes?|ch[i1]nks?|sp[i1]cs?|tr[a@]nn(?:y|ies)|r[e3]t[a@]rds?|c[o0]{2}ns?|ab[o0]s?|g[o0]{2}ks?|p[a@]kis?)(?![\w])/i
+export function hasSlur(body: string): boolean {
+  return SLURS.test(body)
+}
 
 /**
  * A message as typed, made ready to store: trimmed, runs of blank lines
@@ -77,6 +97,15 @@ export function canModerate(c: Chatter): boolean {
 }
 
 /**
+ * Whether somebody may block the writer of a message: a promoter may block
+ * another promoter. The Luna team's messages can't be blocked, because that is
+ * where changes to a night are posted, but they can be reported.
+ */
+export function canBlock(c: Chatter, m: { kind: Who; mine: boolean }): boolean {
+  return !c.team && c.promoter && !m.mine && m.kind === 'promoter'
+}
+
+/**
  * Whether a promoter's phone is told about a venue's chat when they have not
  * chosen: on for the venues they work, off for the rest.
  */
@@ -91,12 +120,14 @@ export function notifyByDefault(venueId: string, preferredVenueId: string | null
  */
 export function shouldNotify(p: {
   isAuthor: boolean
+  /** They have blocked whoever wrote it. */
+  blocked?: boolean
   notify: boolean
   lastReadAt: number | null
   lastNotifiedAt: number | null
   messageAt: number
 }): boolean {
-  if (p.isAuthor || !p.notify) return false
+  if (p.isAuthor || p.blocked || !p.notify) return false
   if (p.lastReadAt !== null && p.lastReadAt >= p.messageAt) return false
   if (p.lastNotifiedAt !== null && p.messageAt - p.lastNotifiedAt < NOTIFY_GAP_MS) return false
   return true
