@@ -18,3 +18,6 @@ Supabase dashboard for the guest list project (`fiquraregaucwnrjhwqx`): open
   site is live with this branch.
 - They're built from `src/lib/email/blocks.ts`. If the blocks change, rebuild
   these from them rather than hand-editing.
+- The app's own "Forgot your password?" no longer uses `reset-password.html`:
+  `src/app/api/auth/reset` sends the same email itself, with a link that is only
+  used when the new password is submitted.
