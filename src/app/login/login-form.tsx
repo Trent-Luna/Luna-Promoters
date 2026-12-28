@@ -31,10 +31,8 @@ export function LoginForm({ look, previewing = false }: {
     const supabase = createClient()
     try {
       if (mode === 'reset') {
-        const { error } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: `${window.location.origin}/auth/callback?next=/auth/reset`,
-        })
-        if (error) throw error
+        const r = await fetch('/api/auth/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })
+        if (!r.ok) throw new Error(r.status === 429 ? 'That’s a few tries in a row. Wait a minute, then try again.' : 'The reset email didn’t send. Please try again.')
         setMsg('If an account exists for that email, we’ve sent a password reset link. Check your inbox (and spam).')
         setLoading(false)
         return
