@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
-  CHAT_RULES, MAX_BODY, NOTIFY_GAP_MS, canModerate, canPost, canRead, chatAlert, chatName, cleanBody,
+  CHAT_RULES, MAX_BODY, NOTIFY_GAP_MS, canBlock, canModerate, canPost, canRead, chatAlert, chatName, cleanBody, hasSlur, isReportReason,
   notifyByDefault, orderRooms, shouldNotify, teamName,
 } from './logic'
 
@@ -86,6 +86,42 @@ describe('the list of chats', () => {
 describe('the house rules', () => {
   it('say no drink prices, specials or free drinks (Queensland rules, as on our socials)', () => {
     expect(CHAT_RULES).toMatch(/No drink prices, specials or free-drink offers/)
+  })
+})
+
+describe('report, block and the word filter', () => {
+  const promoter = { team: false, promoter: true, muted: false }
+  it('a promoter blocks another promoter, muted or not; never themselves or the Luna team', () => {
+    expect(canBlock(promoter, { kind: 'promoter', mine: false })).toBe(true)
+    expect(canBlock({ ...promoter, muted: true }, { kind: 'promoter', mine: false })).toBe(true)
+    expect(canBlock(promoter, { kind: 'promoter', mine: true })).toBe(false)
+    expect(canBlock(promoter, { kind: 'team', mine: false })).toBe(false)
+    expect(canBlock({ team: true, promoter: false, muted: false }, { kind: 'promoter', mine: false })).toBe(false)
+  })
+  it('reasons are the ones the table takes', () => {
+    const sql = read('supabase/migrations/0069_chat_reports_blocks.sql')
+    for (const r of ['abuse', 'sexual', 'spam', 'other']) {
+      expect(isReportReason(r)).toBe(true)
+      expect(sql).toContain(`'${r}'`)
+    }
+    expect(isReportReason('nope')).toBe(false)
+  })
+  it('the filter stops slurs and leaves ordinary talk alone', () => {
+    expect(hasSlur('you f4ggot'.replace('4', 'a'))).toBe(true)
+    for (const ok of ['Meet at the raccoon mural', 'spicy margs', 'about to head in', 'Pakistan v Australia', 'this queue is shit', 'cocoon', 'retardant foam']) expect(hasSlur(ok)).toBe(false)
+  })
+  it('a blocked person never buzzes the blocker', () => {
+    const p = { isAuthor: false, notify: true, lastReadAt: null, lastNotifiedAt: null, messageAt: 1 }
+    expect(shouldNotify(p)).toBe(true)
+    expect(shouldNotify({ ...p, blocked: true })).toBe(false)
+  })
+  it('the new tables are server only', () => {
+    const sql = read('supabase/migrations/0069_chat_reports_blocks.sql')
+    for (const t of ['venue_chat_reports', 'venue_chat_blocks']) {
+      expect(sql).toMatch(new RegExp(`alter table public\\.${t}\\s+enable row level security`))
+      expect(sql).toMatch(new RegExp(`revoke all on public\\.${t}\\s+from anon, authenticated`))
+    }
+    expect(sql).not.toMatch(/create policy/i)
   })
 })
 

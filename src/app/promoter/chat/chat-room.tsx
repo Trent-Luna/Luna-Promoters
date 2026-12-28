@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CHAT_RULES, MAX_BODY, POLL_MS, chatTime } from '@/lib/chat/logic'
+import { CHAT_RULES, MAX_BODY, POLL_MS, REPORT_REASONS, chatTime, type ReportReason } from '@/lib/chat/logic'
 import type { ChatMessage } from '@/lib/chat/data'
 
 /**
@@ -11,7 +11,7 @@ import type { ChatMessage } from '@/lib/chat/data'
  * message the moment it is sent, marked "Sending" until the server has it.
  *
  * The Luna team (team) can pin, remove, and mute the promoter who wrote a
- * message. Everyone else sees the same chat without those.
+ * message. A promoter can report anyone's message and block another promoter.
  */
 export function ChatRoom({ slug, venueName, initial, pinned: initialPinned, more: initialMore, team, canPost, muted, notify: initialNotify }: {
   slug: string
@@ -85,7 +85,7 @@ export function ChatRoom({ slug, venueName, initial, pinned: initialPinned, more
       const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ venue: slug, id, body }) })
       const d = await r.json().catch(() => ({}))
       if (!r.ok) {
-        setNote(d.error === 'too_fast' ? 'Slow down a little: try again in a minute.' : d.error === 'muted' ? 'The Luna team has paused your posting in the chats.' : "That didn't send. Tap it to try again.")
+        setNote(d.error === 'too_fast' ? 'Slow down a little: try again in a minute.' : d.error === 'not_allowed' ? "That message has a word that isn't allowed in the chats." : d.error === 'muted' ? 'The Luna team has paused your posting in the chats.' : "That didn't send. Tap it to try again.")
         setMsgs(prev => prev.map(m => (m.id === id ? { ...m, sending: false, failed: true } : m)))
         return
       }
@@ -129,6 +129,28 @@ export function ChatRoom({ slug, venueName, initial, pinned: initialPinned, more
     if (action === 'mute') setNote('Muted: they can read the chats but not post. Unmute from any of their messages.')
     if (action === 'unmute') setNote('Unmuted: they can post again.')
     poll()
+  }
+
+  // The message box floats over the bottom of the chat, so bring the report
+  // panel clear of it: Block is its last button.
+  const reportRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (open) reportRef.current?.scrollIntoView({ block: 'center' }) }, [open])
+
+  async function report(id: string, reason: ReportReason) {
+    setOpen(null)
+    const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, report: reason }) }).catch(() => null)
+    if (!r?.ok) { setNote("That report didn't send. Try again."); return }
+    setMsgs(prev => prev.filter(m => m.id !== id))
+    setPinned(prev => prev.filter(m => m.id !== id))
+    setNote("Reported. The Luna team will look at it, and you won't see it again.")
+  }
+
+  async function block(id: string) {
+    setOpen(null)
+    const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, block: true }) }).catch(() => null)
+    if (!r?.ok) { setNote("That didn't work. Try again."); return }
+    // The server leaves out everything they wrote, so load the chat afresh.
+    window.location.reload()
   }
 
   async function toggleNotify() {
@@ -188,7 +210,27 @@ export function ChatRoom({ slug, venueName, initial, pinned: initialPinned, more
               {team && !m.sending && !m.failed && (
                 <button type="button" className="sc-link min-h-[32px] px-1 text-[12px]" aria-expanded={open === m.id} onClick={() => setOpen(open === m.id ? null : m.id)}>Manage</button>
               )}
+              {!team && !m.mine && (
+                <button type="button" className="min-h-[44px] px-2 text-[12px] underline" aria-expanded={open === m.id}
+                  aria-label={m.kind === 'promoter' ? `Report or block ${m.name}` : `Report this message from ${m.name}`}
+                  onClick={() => setOpen(open === m.id ? null : m.id)}>{m.kind === 'promoter' ? 'Report or block' : 'Report'}</button>
+              )}
             </div>
+            {!team && !m.mine && open === m.id && (
+              <div ref={reportRef} className="sc-card mt-1 flex w-full max-w-[420px] flex-col gap-2" style={{ padding: '12px 14px' }}>
+                <p className="m-0 text-[14px] font-semibold">Report this message for</p>
+                <div className="flex flex-wrap gap-2">
+                  {REPORT_REASONS.map(r => (
+                    <button key={r.key} type="button" className="sc-btn sc-btn-line min-h-[44px] px-3 text-[13px]" onClick={() => report(m.id, r.key)}>{r.label}</button>
+                  ))}
+                </div>
+                {m.kind === 'promoter' && <>
+                  <p className="sc-muted m-0 mt-1 text-[13px] leading-[18px]">Blocking hides everything {m.name} writes, in every chat. They aren&apos;t told, and you can undo it on the Chat tab.</p>
+                  <button type="button" className="sc-btn sc-btn-line min-h-[44px] self-start px-3 text-[13px]" onClick={() => block(m.id)}>Block {m.name}</button>
+                </>}
+                <button type="button" className="sc-link min-h-[44px] self-start text-[13px]" onClick={() => setOpen(null)}>Cancel</button>
+              </div>
+            )}
             {team && open === m.id && (
               <div className="mt-1 flex flex-wrap gap-2">
                 <button type="button" className="sc-btn sc-btn-line min-h-[40px] px-3 text-[13px]" onClick={() => act(m.id, m.pinned ? 'unpin' : 'pin')}>{m.pinned ? 'Unpin' : 'Pin'}</button>

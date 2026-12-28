@@ -13,8 +13,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { hasRole, type SessionInfo } from '@/lib/auth'
 import { apnsConfigured, sendApns } from '@/lib/push/apns'
 import {
-  PAGE, PER_MINUTE, chatAlert, chatName, notifyByDefault, orderRooms, shouldNotify, teamName,
-  type Chatter,
+  PAGE, PER_MINUTE, canBlock, chatAlert, chatName, notifyByDefault, orderRooms, shouldNotify, teamName,
+  type Chatter, type ReportReason,
 } from './logic'
 
 type Db = SupabaseClient<any, any, any>
@@ -117,6 +117,33 @@ function toMessage(r: any, me: Me): ChatMessage {
   }
 }
 
+/** What one person never sees: people they have blocked, and messages they have reported. */
+interface Hidden { users: string[]; messages: string[] }
+
+/** The Luna team sees everything, or it could not moderate. */
+async function loadHidden(db: Db, me: Me): Promise<Hidden> {
+  if (me.chatter.team) return { users: [], messages: [] }
+  try {
+    const [b, r] = await Promise.all([
+      db.from('venue_chat_blocks').select('blocked_user_id').eq('blocker_user_id', me.userId),
+      db.from('venue_chat_reports').select('message_id').eq('reporter_user_id', me.userId).order('created_at', { ascending: false }).limit(200),
+    ])
+    return {
+      users: ((b.data ?? []) as any[]).map(x => x.blocked_user_id),
+      messages: ((r.data ?? []) as any[]).map(x => x.message_id),
+    }
+  } catch {
+    return { users: [], messages: [] }
+  }
+}
+
+/** Leaves the hidden rows out in the query itself, so a page is still a full page. */
+function withoutHidden(q: any, h: Hidden): any {
+  if (h.users.length) q = q.not('author_user_id', 'in', `(${h.users.join(',')})`)
+  if (h.messages.length) q = q.not('id', 'in', `(${h.messages.join(',')})`)
+  return q
+}
+
 const COLS = 'id, author_user_id, author_promoter_id, author_name, author_kind, body, created_at, pinned_at'
 
 /**
@@ -126,7 +153,8 @@ const COLS = 'id, author_user_id, author_promoter_id, author_name, author_kind, 
  */
 export async function loadMessages(db: Db, me: Me, venueId: string, opts: { after?: string; before?: string } = {}): Promise<{ messages: ChatMessage[]; pinned: ChatMessage[]; more: boolean }> {
   try {
-    let q = db.from('venue_chat_messages').select(COLS).eq('venue_id', venueId).is('deleted_at', null)
+    const hidden = await loadHidden(db, me)
+    let q = withoutHidden(db.from('venue_chat_messages').select(COLS).eq('venue_id', venueId).is('deleted_at', null), hidden)
     if (opts.after) q = q.gt('created_at', opts.after).order('created_at', { ascending: true }).limit(200)
     else {
       if (opts.before) q = q.lt('created_at', opts.before)
@@ -134,7 +162,7 @@ export async function loadMessages(db: Db, me: Me, venueId: string, opts: { afte
     }
     const [{ data, error }, pins] = await Promise.all([
       q,
-      db.from('venue_chat_messages').select(COLS).eq('venue_id', venueId).is('deleted_at', null)
+      withoutHidden(db.from('venue_chat_messages').select(COLS).eq('venue_id', venueId).is('deleted_at', null), hidden)
         .not('pinned_at', 'is', null).order('pinned_at', { ascending: false }).limit(3),
     ])
     if (error) return { messages: [], pinned: [], more: false }
@@ -178,9 +206,10 @@ export async function loadRooms(db: Db, me: Me): Promise<Room[]> {
   const ids = venues.map(v => v.id)
   if (!ids.length) return []
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString()
+  const hidden = await loadHidden(db, me)
   const [msgs, reads, prefs] = await Promise.all([
-    db.from('venue_chat_messages').select('venue_id, author_user_id, author_name, body, created_at')
-      .in('venue_id', ids).is('deleted_at', null).gt('created_at', since).order('created_at', { ascending: false }).limit(2000),
+    withoutHidden(db.from('venue_chat_messages').select('venue_id, author_user_id, author_name, body, created_at')
+      .in('venue_id', ids).is('deleted_at', null).gt('created_at', since), hidden).order('created_at', { ascending: false }).limit(2000),
     db.from('venue_chat_reads').select('venue_id, last_read_at').eq('user_id', me.userId),
     db.from('venue_chat_prefs').select('venue_id, notify').eq('user_id', me.userId),
   ])
@@ -254,11 +283,13 @@ export async function postMessage(db: Db, me: Me, venue: Venue, id: string, body
  */
 async function notifyRoom(db: Db, venue: Venue, me: Me, body: string, at: string): Promise<void> {
   if (!apnsConfigured()) return
-  const [proms, prefs, reads] = await Promise.all([
+  const [proms, prefs, reads, blocks] = await Promise.all([
     db.from('promoters').select('id, user_id, preferred_venue_id, other_venue_ids').eq('status', 'approved').not('user_id', 'is', null),
     db.from('venue_chat_prefs').select('user_id, notify').eq('venue_id', venue.id),
     db.from('venue_chat_reads').select('user_id, last_read_at, last_notified_at').eq('venue_id', venue.id),
+    db.from('venue_chat_blocks').select('blocker_user_id').eq('blocked_user_id', me.userId),
   ])
+  const blockers = new Set(((blocks.data ?? []) as any[]).map(b => b.blocker_user_id))
   const pref = new Map(((prefs.data ?? []) as any[]).map(r => [r.user_id, r.notify === true]))
   const read = new Map(((reads.data ?? []) as any[]).map(r => [r.user_id, r]))
   const atMs = Date.parse(at)
@@ -266,6 +297,7 @@ async function notifyRoom(db: Db, venue: Venue, me: Me, body: string, at: string
     const r = read.get(p.user_id)
     return shouldNotify({
       isAuthor: p.user_id === me.userId,
+      blocked: blockers.has(p.user_id),
       notify: pref.has(p.user_id) ? pref.get(p.user_id)! : notifyByDefault(venue.id, p.preferred_venue_id, p.other_venue_ids),
       lastReadAt: r?.last_read_at ? Date.parse(r.last_read_at) : null,
       lastNotifiedAt: r?.last_notified_at ? Date.parse(r.last_notified_at) : null,
@@ -298,6 +330,7 @@ export async function moderate(db: Db, me: Me, messageId: string, action: ModAct
     const now = new Date().toISOString()
     if (action === 'remove') {
       const { error } = await db.from('venue_chat_messages').update({ deleted_at: now, deleted_by: me.userId, pinned_at: null }).eq('id', messageId)
+      if (!error) await resolveReports(db, me, messageId)
       return !error
     }
     if (action === 'pin' || action === 'unpin') {
@@ -314,5 +347,96 @@ export async function moderate(db: Db, me: Me, messageId: string, action: ModAct
     return !error
   } catch {
     return false
+  }
+}
+
+/** Marks every open report on a message as dealt with. False if that did not save. */
+export async function resolveReports(db: Db, me: Me, messageId: string): Promise<boolean> {
+  try {
+    const { error } = await db.from('venue_chat_reports')
+      .update({ resolved_at: new Date().toISOString(), resolved_by: me.userId }).eq('message_id', messageId).is('resolved_at', null)
+    return !error
+  } catch {
+    return false
+  }
+}
+
+/** Report somebody else's message. Reporting it twice keeps the first report. */
+export async function reportMessage(db: Db, me: Me, messageId: string, reason: ReportReason): Promise<boolean> {
+  try {
+    const { data } = await db.from('venue_chat_messages').select('author_user_id').eq('id', messageId).is('deleted_at', null).maybeSingle()
+    if (!data || (data as any).author_user_id === me.userId) return false
+    const { error } = await db.from('venue_chat_reports')
+      .upsert({ message_id: messageId, reporter_user_id: me.userId, reason }, { onConflict: 'message_id,reporter_user_id', ignoreDuplicates: true })
+    return !error
+  } catch {
+    return false
+  }
+}
+
+/** Block whoever wrote a message. The phone never learns or sends their id. */
+export async function blockAuthor(db: Db, me: Me, messageId: string): Promise<boolean> {
+  try {
+    const { data } = await db.from('venue_chat_messages').select('author_user_id, author_name, author_kind').eq('id', messageId).maybeSingle()
+    const m = data as any
+    if (!m || !canBlock(me.chatter, { kind: m.author_kind, mine: m.author_user_id === me.userId })) return false
+    const { error } = await db.from('venue_chat_blocks')
+      .upsert({ blocker_user_id: me.userId, blocked_user_id: m.author_user_id, blocked_name: m.author_name }, { onConflict: 'blocker_user_id,blocked_user_id', ignoreDuplicates: true })
+    return !error
+  } catch {
+    return false
+  }
+}
+
+export interface Blocked { id: string; name: string }
+
+/** Who somebody has blocked, for the list on their Chat tab. */
+export async function loadBlocked(db: Db, me: Me): Promise<Blocked[]> {
+  try {
+    const { data } = await db.from('venue_chat_blocks').select('blocked_user_id, blocked_name').eq('blocker_user_id', me.userId).order('created_at', { ascending: false })
+    return ((data ?? []) as any[]).map(b => ({ id: b.blocked_user_id, name: b.blocked_name }))
+  } catch {
+    return []
+  }
+}
+
+export async function unblock(db: Db, me: Me, userId: string): Promise<boolean> {
+  try {
+    const { error } = await db.from('venue_chat_blocks').delete().eq('blocker_user_id', me.userId).eq('blocked_user_id', userId)
+    return !error
+  } catch {
+    return false
+  }
+}
+
+export interface Report { messageId: string; venue: string; name: string; body: string; at: string; reasons: ReportReason[]; count: number }
+
+/**
+ * Reported messages waiting on the Luna team, one per message. Null when they
+ * could not be read, so the page says so instead of looking clear.
+ */
+export async function loadReports(db: Db): Promise<Report[] | null> {
+  try {
+    const { data, error } = await db.from('venue_chat_reports')
+      .select('message_id, reason, created_at, message:venue_chat_messages!inner(author_name, body, created_at, deleted_at, venue:venues(name))')
+      .is('resolved_at', null).order('created_at', { ascending: false }).limit(200)
+    if (error) return null
+    const out = new Map<string, Report>()
+    for (const r of (data ?? []) as any[]) {
+      if (r.message.deleted_at) continue
+      const seen = out.get(r.message_id)
+      if (seen) {
+        seen.count += 1
+        if (!seen.reasons.includes(r.reason)) seen.reasons.push(r.reason)
+      } else {
+        out.set(r.message_id, {
+          messageId: r.message_id, venue: r.message.venue?.name ?? '', name: r.message.author_name,
+          body: r.message.body, at: r.message.created_at, reasons: [r.reason], count: 1,
+        })
+      }
+    }
+    return [...out.values()]
+  } catch {
+    return null
   }
 }
