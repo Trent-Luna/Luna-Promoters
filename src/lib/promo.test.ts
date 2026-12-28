@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { posterAllowed, posterFileName, promoCaption } from './promo'
+import { isIos, posterAllowed, posterFileName, promoCaption } from './promo'
 
 const week = { featured: [{ venue: 'eclipse', title: 'Summer Sessions', subtitle: null, date: '2026-12-27', until: null, when: 'Sat 27 Dec', image: 'https://cdn.example.com/summer.jpg', tag: null }], entries: [] }
 
@@ -32,5 +32,17 @@ describe('the poster route', () => {
     expect(r).toMatch(/if \(!s \|\| !hasRole\(s, 'promoter', 'admin'\)\) return/)
     expect(r.indexOf('posterAllowed(')).toBeLessThan(r.indexOf('await fetch(src'))
     expect(r).toMatch(/redirect: 'error'/)
+  })
+})
+
+describe('saving a poster', () => {
+  it('knows an iPhone and an iPad from a Mac and an Android', () => {
+    expect(isIos('Mozilla/5.0 (iPhone; CPU iPhone OS 26_2 like Mac OS X) LunaPromotersApp/1', 5)).toBe(true)
+    expect(isIos('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 5)).toBe(true)
+    expect(isIos('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0)).toBe(false)
+    expect(isIos('Mozilla/5.0 (Linux; Android 16; Pixel 10)', 5)).toBe(false)
+  })
+  it('the iPhone app may add to Photos: Save Image ends the app without this', () => {
+    expect(fs.readFileSync(path.resolve(__dirname, '../../scripts/ios-prepare.sh'), 'utf8')).toContain('NSPhotoLibraryAddUsageDescription')
   })
 })
