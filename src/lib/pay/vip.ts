@@ -114,6 +114,28 @@ export async function sendVipCredit(input: {
   return readVipAnswer(res, input.points)
 }
 
+/** The key one share is filed under in the VIP ledger. */
+export function vipShareKey(shareId: string): string {
+  return `promoter-share:${shareId}`
+}
+
+/** What the VIP app is sent for one share. Pinned in both repos: the order of the fields is part of the signature. */
+export function vipShareBody(input: { shareId: string; email: string; points: number; venue: string; night: string }) {
+  return {
+    key: vipShareKey(input.shareId),
+    email: input.email.trim().toLowerCase(),
+    points: input.points,
+    venue: input.venue,
+    night: input.night,
+  }
+}
+
+/** Add the points for one shared event to the promoter's Luna VIP account. Safe to repeat. */
+export async function sendVipShare(input: { shareId: string; email: string; points: number; venue: string; night: string }): Promise<VipAnswer> {
+  if (!input.email || !Number.isInteger(input.points) || input.points <= 0) return { status: 'failed' }
+  return readVipAnswer(await post('/api/promoter-pay/share', vipShareBody(input)), input.points)
+}
+
 export type VipMember = 'found' | 'no_member' | 'not_verified' | 'unknown' | 'off'
 
 /** Is there a Luna VIP account under this email? "unknown" when the VIP app can't be asked. */

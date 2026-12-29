@@ -1,4 +1,6 @@
 import { DEFAULT_SETTINGS, creditPoints, creditValue, money, pointsLabel, type TierName } from '@/lib/pay/logic'
+import { SHARE_POINTS } from '@/lib/share/logic'
+import { loadShares } from '@/lib/share/store'
 import { loadView } from '../load'
 import { Card, KV, PromoterShell, tierWord } from '../shell'
 
@@ -7,6 +9,7 @@ export const dynamic = 'force-dynamic'
 export default async function HowYouEarn({ searchParams }: { searchParams?: { as?: string } }) {
   const { v, view } = await loadView(searchParams)
   const s = view.settings ?? DEFAULT_SETTINGS
+  const shares = await loadShares(v.db, v.promoterId)
   const example = 3000
   const credit = creditValue(example, s)
   const rules = [
@@ -41,6 +44,12 @@ export default async function HowYouEarn({ searchParams }: { searchParams?: { as
       <Card label="3 · Booths">
         <p className="m-0">{s.boothPct}% of what a booth pays up front, when it&apos;s booked with your link or code and the booth arrives. A cancelled or refunded booth earns nothing.</p>
       </Card>
+
+      {shares && (
+        <Card label="4 · Sharing">
+          <p className="m-0">{SHARE_POINTS} Luna VIP points each time you share an event from What&apos;s On, once per club per night. They&apos;re points, not cash, and go to the Luna VIP account under the same email you use here.</p>
+        </Card>
+      )}
 
       <Card label="What counts">
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
