@@ -53,7 +53,7 @@ export function DeleteAccountCard({ cashCents, creditCents, payLive }: { cashCen
       )}
       {payLive && (
         <p className="m-0 text-[14px] leading-relaxed text-[#c9c9cf]">
-          Anything you have earned in a week that has not been approved yet is given up.
+          Anything you have earned in a week that has not been approved yet is given up. So are points for sharing that haven&apos;t reached your Luna VIP account.
         </p>
       )}
       <p className="m-0 text-[14px] leading-relaxed text-[#c9c9cf]">This cannot be undone.</p>

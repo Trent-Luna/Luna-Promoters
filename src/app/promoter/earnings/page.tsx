@@ -5,9 +5,12 @@ import {
 } from '@/lib/pay/logic'
 import { vipMember, type VipMember } from '@/lib/pay/vip'
 import { loadPayDetails, type PayoutRow } from '@/lib/pay/data'
+import { SHARE_POINTS } from '@/lib/share/logic'
+import { loadShares } from '@/lib/share/store'
 import { loadView } from '../load'
 import { Card, KV, PromoterShell } from '../shell'
 import { choosePayAs } from './actions'
+import { SendWaiting } from './send-waiting'
 
 export const dynamic = 'force-dynamic'
 
@@ -53,6 +56,7 @@ export default async function Earnings({ searchParams }: { searchParams?: { as?:
   const points = s.creditAsVipPoints ? creditPoints(credit, s) : null
   const cash = payoutFor(w.totalCents, view.carriedCents, 'cash', s)
   const member = s.creditAsVipPoints && !v.preview ? await vipMember(view.promoter.email) : 'off'
+  const shares = await loadShares(v.db, view.promoter.id)
   const bank = (await loadPayDetails(v.db, view.promoter.id)).rows.get(view.promoter.id)
   // Newest first, and only the weeks with something in them.
   const waiting = view.waiting.filter(x => x.week.totalCents > 0).reverse()
@@ -80,6 +84,17 @@ export default async function Earnings({ searchParams }: { searchParams?: { as?:
 
       {!view.earns && (
         <Card label="Your link"><p className="m-0">Staff links count guests but aren&apos;t paid per head. Your count is on the Tonight tab.</p></Card>
+      )}
+
+      {shares && (
+        <Card label="Points for sharing">
+          <KV left="Earned so far" right={`${pointsLabel(shares.total)} pts`} strong lime />
+          {shares.waiting > 0 && <KV left="Waiting to go to your Luna VIP app" right={`${pointsLabel(shares.waiting)} pts`} />}
+          <p className="sc-muted m-0 mt-2 text-[13px] leading-[18px]">
+            {SHARE_POINTS} Luna VIP points for each event you share from <Link className="sc-link" href={`/promoter/whats-on${v.q}`}>What&apos;s On</Link>, once per club per night. They go to the Luna VIP account under the same email you use here, on top of your pay.
+          </p>
+          {shares.waiting > 0 && !v.preview && <SendWaiting />}
+        </Card>
       )}
 
       {view.earns && (

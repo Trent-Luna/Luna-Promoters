@@ -3,6 +3,8 @@ import { nightLabel } from '@/lib/pay/logic'
 import { clubsWithPages, nightLink, promoterWeek } from '@/lib/whats-on'
 import { loadThisWeek } from '@/lib/whats-on-load'
 import { promoCaption } from '@/lib/promo'
+import { SHARE_POINTS, shareKey } from '@/lib/share/logic'
+import { loadShares } from '@/lib/share/store'
 import { loadView } from '../load'
 import { Card, PromoterShell, ScoreIcon } from '../shell'
 import { PromoActions } from './promo-actions'
@@ -26,10 +28,12 @@ export const dynamic = 'force-dynamic'
 export default async function WhatsOn({ searchParams }: { searchParams?: { as?: string } }) {
   const { v, view } = await loadView(searchParams)
   const site = process.env.NEXT_PUBLIC_SITE_URL || ''
-  const [{ data: venues }, week] = await Promise.all([
+  const [{ data: venues }, week, shares] = await Promise.all([
     v.db.from('venues').select('name, slug').eq('active', true).order('name'),
     loadThisWeek(),
+    loadShares(v.db, v.promoterId),
   ])
+  const earned = new Set(shares?.earned)
   const clubs = clubsWithPages((venues ?? []) as { name: string; slug: string }[])
   const shown = week ? promoterWeek(week, clubs, view.today) : null
   const code = view.promoter.code
@@ -60,6 +64,7 @@ export default async function WhatsOn({ searchParams }: { searchParams?: { as?: 
               promoter's own link for that night and a caption, ready to post (src/lib/promo.ts). */}
           <p className="sc-muted m-0 mb-1 text-[14px] leading-[20px]">
             Share a poster with your own link for that night. Sign-ups from it go on your list.
+            {shares && ` Each event you share earns ${SHARE_POINTS} Luna VIP points, once per club per night.`}
           </p>
           <div className="flex flex-col">
             {shown.featured.map((f, i) => {
@@ -87,7 +92,8 @@ export default async function WhatsOn({ searchParams }: { searchParams?: { as?: 
                       </a>
                     </div>
                   </div>
-                  <PromoActions poster={f.image} title={f.title} club={f.club.name} caption={caption} link={link} />
+                  <PromoActions poster={f.image} title={f.title} club={f.club.name} caption={caption} link={link}
+                    earn={shares && !v.preview ? { venue: f.club.key, night: f.date, points: SHARE_POINTS, done: earned.has(shareKey(f.club.key, f.date)) } : null} />
                 </div>
               )
             })}

@@ -36,22 +36,47 @@ async function posterFile(url: string): Promise<File | null> {
  * "Save Image" puts it in Photos: a download link there goes to Files at best,
  * and does nothing useful in the app. Everything else downloads the file.
  */
-export function PromoActions({ poster, title, club, caption, link }: {
+export function PromoActions({ poster, title, club, caption, link, earn }: {
   poster: string | null
   title: string
   club: string
   caption: string
   link: string
+  /** What sharing this event earns, or null where points for sharing are off. */
+  earn?: { venue: string; night: string; points: number; done: boolean } | null
 }) {
   const [note, setNote] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [earned, setEarned] = useState(!!earn?.done)
   // Kept once fetched, so a second tap opens the share sheet straight away.
   const file = useRef<File | null>(null)
   const posterUrl = poster ? `/api/promo/poster?src=${encodeURIComponent(poster)}&title=${encodeURIComponent(title)}&club=${encodeURIComponent(club)}` : null
 
   async function copy(text: string, said: string) {
     try { await navigator.clipboard.writeText(text); setNote(said) } catch { setNote("Couldn't copy. Press and hold the text instead.") }
+  }
+
+  /**
+   * The share sheet was finished, so ask for the points. The phone never says
+   * whether the post went up, only that the sheet wasn't closed. The server
+   * decides, once per club per night; a failure here never spoils the share.
+   */
+  async function claim(said: string | null) {
+    if (said) setNote(said)
+    if (!earn || earned) return
+    try {
+      const r = await fetch('/api/promoter/share', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+        body: JSON.stringify({ venue: earn.venue, night: earn.night }),
+      })
+      if (!r.ok) throw new Error('not counted')
+      const j = await r.json()
+      setEarned(true)
+      if (j.result === 'earned') setNote(`${j.points} Luna VIP points earned.${said ? ` ${said}` : ''}`)
+    } catch {
+      setNote("Shared, but the points didn't count. Tap Share again to try once more.")
+    }
   }
 
   async function share() {
@@ -64,12 +89,13 @@ export function PromoActions({ poster, title, club, caption, link }: {
           // The caption goes in the text: Instagram drops it, so it is also copied, ready to paste.
           await navigator.clipboard?.writeText(caption).catch(() => {})
           await navigator.share({ files: [f], text: caption })
-          setNote('Caption copied too, ready to paste.')
+          void claim('Caption copied too, ready to paste.')
           return
         }
       }
       if (typeof navigator.share === 'function') {
         await navigator.share({ text: caption, url: link })
+        void claim(null)
         return
       }
       await copy(caption, 'Caption and link copied.')
@@ -125,6 +151,7 @@ export function PromoActions({ poster, title, club, caption, link }: {
         )}
         <button type="button" onClick={() => copy(caption, 'Caption and link copied.')} className="sc-btn sc-btn-line min-h-[44px] px-4 text-[14px]">Copy caption</button>
       </div>
+      {earn && <p className={`m-0 text-[13px] ${earned ? 'sc-lime' : 'sc-muted'}`}>{earned ? `✓ ${earn.points} points earned for sharing this` : `Share it to earn ${earn.points} Luna VIP points`}</p>}
       {note && <p role="status" className="sc-muted m-0 text-[13px]">{note}</p>}
     </div>
   )

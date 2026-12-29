@@ -24,6 +24,7 @@
  * WHAT IS GIVEN UP, AND SAID ON THE SCREEN BEFORE THEY CONFIRM
  * - Credit approved but not yet added to their Luna VIP account: it is sent
  *   by email address, and the address is gone.
+ * - Points for sharing that haven't reached their Luna VIP account.
  * - Anything earned in a week that has not been approved yet.
  *
  * NOT DONE HERE: removing the person from the Luna CRM. Migration 0066 stops
@@ -139,6 +140,7 @@ export async function deletePromoterAccount(db: Db, login: LoginCloser, o: { pro
   await quiet(() => db.from('promoter_offer_prefs').delete().eq('promoter_id', o.promoterId))
   await quiet(() => db.from('promoter_message_recipients').delete().eq('promoter_id', o.promoterId))
   await quiet(() => db.from('promoter_pay_choices').delete().eq('promoter_id', o.promoterId))
+  await quiet(() => db.from('promoter_share_points').delete().eq('promoter_id', o.promoterId))
   await quiet(() => db.from('admin_notes').delete().eq('promoter_id', o.promoterId))
   if (!keptBank) await quiet(() => db.from('promoter_pay_details').delete().eq('promoter_id', o.promoterId))
   await quiet(() => db.from('audit_logs').insert({
